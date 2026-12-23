@@ -1,0 +1,450 @@
+@import 'tailwindcss';
+
+/* A lime-washed yellow wall, a window with green shutters, and patterned cement tiles as blocks. */
+:root {
+  --wall: #f0b435;
+  --wall-deep: #dd9a1c;
+  --text: #123a33;
+  --shutter: #1d6552;
+  --shutter-dark: #174f41;
+  --shutter-edge: #0f3a30;
+  --night: #0a2722;
+  --night-cell: #123a33;
+  --night-line: #3f7a69;
+  --paper: #fff7e4;
+  --paper-line: #e2d2ab;
+  --clay: #c0392b;
+  --lime: #a6d63f;
+  --refusal: #ff7a66;
+
+  --stage-rows: 10;
+  --frame: 8px;
+  --gap: 8px;
+  --pad-top: max(var(--gap), env(safe-area-inset-top));
+  --pad-bottom: max(var(--gap), env(safe-area-inset-bottom));
+  --pad-left: max(var(--gap), env(safe-area-inset-left));
+  --pad-right: max(var(--gap), env(safe-area-inset-right));
+
+  /* Portrait: the tools, the scores and the footer take fixed strips and the board gets the rest. */
+  --tools-h: 44px;
+  --scores-h: 46px;
+  --footer-h: 22px;
+  /* Below the smallest playable size the page scrolls instead, as it does at a high browser zoom. */
+  --cell: max(
+    36px,
+    min(
+      (100dvw - var(--pad-left) - var(--pad-right) - 2 * var(--frame) - 4px) / 5,
+      (
+          100dvh - var(--pad-top) - var(--pad-bottom) - var(--tools-h) - var(--scores-h) - var(--footer-h) - 3 *
+            var(--gap) - 2 * var(--frame) - 6px
+        ) / var(--stage-rows)
+    )
+  );
+  /* Width of a lane; the height of a block is always one cell. */
+  --lane: var(--cell);
+}
+
+@layer base {
+  html {
+    background: var(--wall);
+    color: var(--text);
+    font-family:
+      'Avenir Next', 'Segoe UI Variable Display', 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', system-ui, sans-serif;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100dvh;
+    background:
+      radial-gradient(60% 45% at 12% 8%, rgb(255 226 140 / 0.55), transparent),
+      radial-gradient(50% 40% at 92% 78%, rgb(207 132 12 / 0.35), transparent),
+      var(--wall);
+  }
+  :focus-visible {
+    outline: 3px solid var(--shutter-edge);
+    outline-offset: 2px;
+  }
+  a {
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+
+.app {
+  display: grid;
+  grid-template:
+    'title tools' var(--tools-h)
+    'scores scores' var(--scores-h)
+    'window window' 1fr
+    'footer footer' var(--footer-h) / minmax(0, 1fr) auto;
+  gap: var(--gap);
+  max-width: 34rem;
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: var(--pad-top) var(--pad-right) var(--pad-bottom) var(--pad-left);
+}
+.shutter {
+  display: contents;
+}
+h1 {
+  grid-area: title;
+  align-self: center;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+h1 b {
+  font-weight: 900;
+}
+.scores {
+  grid-area: scores;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.scores > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  align-content: center;
+  padding: 0 0.75rem;
+  border-radius: 6px;
+  background: var(--paper);
+  line-height: var(--scores-h);
+}
+.scores dt {
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.scores dd {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1.3rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.scores.long > div {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  line-height: 1.2;
+}
+.scores.long dd {
+  font-size: 1.05rem;
+}
+.window {
+  grid-area: window;
+  display: grid;
+  place-items: center;
+}
+.tools {
+  grid-area: tools;
+  display: flex;
+  gap: 6px;
+}
+.hint {
+  display: none;
+}
+footer {
+  grid-area: footer;
+  font-size: 0.8rem;
+  line-height: var(--footer-h);
+  text-align: center;
+}
+
+.btn {
+  min-height: 44px;
+  padding: 0.4rem 1rem;
+  border: 2px solid var(--shutter);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--shutter-edge);
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn:hover {
+  background: rgb(29 101 82 / 0.14);
+}
+.btn.primary {
+  background: var(--shutter);
+  color: #fff;
+}
+.btn.primary:hover {
+  background: var(--shutter-edge);
+}
+.tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: var(--shutter);
+  color: #fff;
+}
+.tool:hover {
+  background: var(--shutter-edge);
+}
+.tool svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tool span {
+  display: none;
+}
+
+.result {
+  --cell: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+.result dl > div + div {
+  margin-top: 0.5rem;
+}
+.result dt,
+.largest > span {
+  font-size: 0.875rem;
+}
+.result dd {
+  font-size: 1.9rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.largest {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+}
+.largest > div {
+  width: var(--cell);
+  height: var(--cell);
+}
+
+/* Short phones: the scores move up beside the tools, which gives their strip to the board. */
+@media (max-height: 620px) and (not ((min-aspect-ratio: 1/1) and (min-width: 560px) and (min-height: 260px))) {
+  :root {
+    --gap: 6px;
+    --frame: 6px;
+    --scores-h: calc(-1 * var(--gap));
+  }
+  .app {
+    grid-template:
+      'scores tools' var(--tools-h)
+      'window window' 1fr
+      'footer footer' var(--footer-h) / minmax(0, 1fr) auto;
+  }
+  h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .scores {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    border-radius: 6px;
+    background: var(--paper);
+  }
+  .scores > div,
+  .scores.long > div {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0 0.6rem;
+    height: calc(var(--tools-h) / 2);
+    background: none;
+    line-height: 1;
+  }
+  .scores dt {
+    font-size: 0.72rem;
+  }
+  .scores dd,
+  .scores.long dd {
+    font-size: 1rem;
+  }
+}
+
+/* Very narrow phones: the scores get the little width there is. */
+@media (max-width: 340px) {
+  .scores > div {
+    padding: 0 0.4rem;
+  }
+  .scores dt {
+    font-size: 0.65rem;
+  }
+  .scores dd,
+  .scores.long dd {
+    font-size: 0.95rem;
+  }
+}
+@media (max-width: 310px) and (max-height: 620px) {
+  .scores > div,
+  .scores.long > div {
+    gap: 0.25rem;
+    padding: 0 0.3rem;
+  }
+  .scores dt {
+    font-size: 0.6rem;
+  }
+  .scores dd,
+  .scores.long dd {
+    font-size: 0.75rem;
+  }
+}
+
+/* Wide screens: the open shutters on both sides of the window carry the texts and controls. */
+@media (min-aspect-ratio: 1/1) and (min-width: 560px) and (min-height: 260px) {
+  :root {
+    --gap: clamp(6px, 3dvh, 28px);
+    --frame: clamp(4px, 1.2dvh, 10px);
+    --panel: clamp(150px, 23dvw, 250px);
+    --lane-room: calc((100dvw - var(--pad-left) - var(--pad-right) - 2 * var(--panel) - 2 * var(--frame) - 4px) / 5);
+    --cell: min(
+      var(--lane-room),
+      (100dvh - var(--pad-top) - var(--pad-bottom) - 2 * var(--frame) - 8px) / var(--stage-rows)
+    );
+    /* Blocks are wider than tall where the height is short, so that a finger still fits a lane. */
+    --lane: max(var(--cell), min(44px, var(--lane-room)));
+  }
+  .app {
+    grid-template: minmax(0, 1fr) / var(--panel) auto var(--panel);
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    max-width: none;
+    height: 100dvh;
+  }
+  .window {
+    grid-area: auto;
+  }
+  .shutter {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(8px, 2.5dvh, 20px);
+    height: calc(var(--cell) * (var(--stage-rows) - 0.4));
+    padding: clamp(10px, 3dvh, 24px) clamp(10px, min(3dvh, 1.6dvw), 24px);
+    border: clamp(5px, min(1.4dvh, 0.9dvw), 11px) solid var(--shutter);
+    background: repeating-linear-gradient(
+      var(--shutter-dark) 0 calc(var(--cell) * 0.2),
+      var(--shutter-edge) calc(var(--cell) * 0.2) calc(var(--cell) * 0.23)
+    );
+    color: #fff3d6;
+    box-shadow:
+      0 0 0 2px var(--shutter-edge),
+      0 6px 0 2px rgb(80 45 0 / 0.28);
+  }
+  .left {
+    border-radius: 6px 0 0 6px;
+  }
+  .right {
+    border-radius: 0 6px 6px 0;
+  }
+  .shutter :focus-visible {
+    outline-color: #fff;
+  }
+  h1 {
+    align-self: auto;
+    font-size: clamp(1.3rem, min(5dvh, 4.2dvw), 2.2rem);
+  }
+  h1 b {
+    display: block;
+    color: #ffd45c;
+    font-size: 1.75em;
+    letter-spacing: -0.04em;
+  }
+  .scores {
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(6px, 2dvh, 14px);
+  }
+  .scores > div {
+    display: block;
+    padding: clamp(4px, 1.2dvh, 10px) 0.75rem;
+    color: var(--text);
+    line-height: 1.2;
+  }
+  .scores dd {
+    font-size: clamp(1.15rem, min(3.8dvh, 3dvw), 1.8rem);
+  }
+  .scores.long dd {
+    font-size: clamp(1rem, min(3dvh, 2.2dvw), 1.35rem);
+  }
+  .tools {
+    flex-direction: column;
+    gap: clamp(6px, 1.8dvh, 12px);
+  }
+  .tool {
+    justify-content: flex-start;
+    padding: 0 0.7rem;
+    background: var(--paper);
+    color: var(--text);
+    text-align: left;
+  }
+  .tool:hover {
+    background: #ffe7a6;
+  }
+  .tool span {
+    display: inline;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+  .tool i {
+    font-style: normal;
+  }
+  footer {
+    margin-top: auto;
+    line-height: 1.4;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (min-width: 560px) and (min-height: 260px) and (max-height: 500px) {
+  :root {
+    --stage-rows: 9.34;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (max-width: 960px) {
+  .tool i {
+    display: none;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (min-width: 560px) and (min-height: 260px) and (max-width: 720px) {
+  .tool {
+    gap: 0.4rem;
+    padding: 0 0.5rem;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (min-height: 600px) and (pointer: fine) {
+  .hint {
+    display: block;
+    line-height: 2;
+  }
+  .hint kbd {
+    display: inline-block;
+    min-width: 1.7em;
+    margin-right: 4px;
+    padding: 0 0.4em;
+    border-radius: 4px;
+    background: var(--shutter-edge);
+    font: inherit;
+    font-size: 0.85em;
+    line-height: 1.7;
+    text-align: center;
+  }
+}
