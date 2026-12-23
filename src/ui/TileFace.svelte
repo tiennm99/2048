@@ -29,7 +29,7 @@
   /** Font size by number of characters, in cells; longer texts keep the width of four characters. */
   const SIZES = [0.56, 0.56, 0.5, 0.4, 0.32];
   /** Room of a wide letter, in digits. */
-  const WIDE = 1.6;
+  const WIDE = 2;
   /** Triangles are narrow around their centre. */
   const NARROW = 0.62;
 
