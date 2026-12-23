@@ -1,12 +1,12 @@
-# Bắn 2048
+# 2048
 
-A browser puzzle game: shoot number blocks up five lanes, and equal neighbours merge into bigger ones. Two equal
-blocks give x2, three give x4, four give x8, and one shot can set off a chain. The interface is in Vietnamese.
+A browser collection of 2048 variants: the original 4×4 game, other sizes such as 6×6, hexagons, cubes, other number
+chains, puzzles, and a five-lane shooter. There are more than 160 modes. The interface is in Vietnamese.
 
 **Play:** <https://tiennm99.github.io/2048/>
 
-It works with touch, mouse and keyboard (Left/Right to aim, Space to shoot, 1-5 to shoot straight up a lane). The game
-is saved in the browser and nothing is sent anywhere.
+It works with touch, mouse and keyboard. Press "Chế độ" to choose a mode and "?" for its rules. Each mode keeps its own
+game and record in the browser, and nothing is sent anywhere.
 
 ## Quick start
 
@@ -24,8 +24,13 @@ npm run test:e2e   # once before: npx playwright install chromium
 npm run build
 ```
 
-The full rules are in [docs/rules.md](docs/rules.md). The game is built with Svelte and Vite; the rules engine in
-`src/game/` has no UI code.
+## Docs
+
+- [Modes](docs/modes.md): every mode, where its rules come from, credits, and what is left out.
+- [Shooter rules](docs/rules.md): the full rules of the five-lane shooter.
+
+The game is built with Svelte and Vite. The rules in `src/game/` (shooter) and `src/modes/` (everything else) have no UI
+code; `src/modes/contract.js` describes what a mode must provide.
 
 ## Licence
 
