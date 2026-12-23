@@ -81,11 +81,11 @@
     <dl class={['scores', { long: longScores }]}>
       <div>
         <dt>Điểm</dt>
-        <dd data-testid="score">{format(session.score)}</dd>
+        <dd data-testid="score" style:--chars={format(session.score).length}><span>{format(session.score)}</span></dd>
       </div>
       <div>
         <dt>Kỷ lục</dt>
-        <dd data-testid="best">{format(session.best)}</dd>
+        <dd data-testid="best" style:--chars={format(session.best).length}><span>{format(session.best)}</span></dd>
       </div>
     </dl>
   </section>

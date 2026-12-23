@@ -453,6 +453,37 @@ test('a high browser zoom scrolls the page instead of shrinking the board away',
   }
 });
 
+/**
+ * Runs in the page: measures how far it overflows, and lists the texts that do not fit their boxes
+ * and the scores too small to read.
+ * @returns {{ x: number, y: number, clipped: (string | null)[], tiny: string[] }} Overflow.
+ */
+function measureOverflow() {
+  const root = document.documentElement;
+  // The shutters are boxes only on wide screens; elsewhere they are not laid out at all.
+  const inShutters = [...document.querySelectorAll('.shutter > *')].filter(
+    (element) => element.parentElement?.offsetWidth && element.getClientRects().length > 0,
+  );
+  const clipped = [...document.querySelectorAll('.face span, .scores dd, .tool'), ...inShutters].filter((element) => {
+    const inner = element.getBoundingClientRect();
+    const outer = /** @type {Element} */ (element.parentElement).getBoundingClientRect();
+    return (
+      inner.left < outer.left - 0.5 ||
+      inner.right > outer.right + 0.5 ||
+      inner.bottom > outer.bottom + 0.5 ||
+      element.scrollWidth > element.clientWidth + 1
+    );
+  });
+  return {
+    x: root.scrollWidth - root.clientWidth,
+    y: root.scrollHeight - root.clientHeight,
+    clipped: clipped.map((element) => element.textContent),
+    tiny: [...document.querySelectorAll('.scores dd span')]
+      .map((element) => getComputedStyle(element).fontSize)
+      .filter((size) => Number.parseFloat(size) < 9),
+  };
+}
+
 for (const [width, height] of [
   [320, 568],
   [390, 844],
@@ -468,29 +499,10 @@ for (const [width, height] of [
     await open(page, { lanes: [[16384, 1024], [2048], FULL, [8], []], score: 12345678, best: 123456789 });
     const lane = await page.getByRole('button', { name: 'Làn 1' }).boundingBox();
     expect(lane?.width).toBeGreaterThanOrEqual(43);
-    const overflow = await page.evaluate(() => {
-      const root = document.documentElement;
-      // The shutters are boxes only on wide screens; elsewhere they are not laid out at all.
-      const inShutters = [...document.querySelectorAll('.shutter > *')].filter(
-        (element) => element.parentElement?.offsetWidth && element.getClientRects().length > 0,
-      );
-      const clipped = [...document.querySelectorAll('.face span, .scores dd, .tool'), ...inShutters].filter((element) => {
-        const inner = element.getBoundingClientRect();
-        const outer = /** @type {Element} */ (element.parentElement).getBoundingClientRect();
-        return (
-          inner.left < outer.left - 0.5 ||
-          inner.right > outer.right + 0.5 ||
-          inner.bottom > outer.bottom + 0.5 ||
-          element.scrollWidth > element.clientWidth + 1
-        );
-      });
-      return {
-        x: root.scrollWidth - root.clientWidth,
-        y: root.scrollHeight - root.clientHeight,
-        clipped: clipped.map((element) => element.textContent),
-      };
-    });
-    expect(overflow).toEqual({ x: 0, y: 0, clipped: [] });
+    expect(await page.evaluate(measureOverflow)).toEqual({ x: 0, y: 0, clipped: [], tiny: [] });
+    // System fonts differ in width; DejaVu Sans is about as wide as they get.
+    await page.addStyleTag({ content: ":root { font-family: 'DejaVu Sans', Verdana, sans-serif !important; }" });
+    expect(await page.evaluate(measureOverflow)).toEqual({ x: 0, y: 0, clipped: [], tiny: [] });
     await expect(page.getByRole('link', { name: 'miti99' })).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId('next')).toBeInViewport({ ratio: 1 });
   });
