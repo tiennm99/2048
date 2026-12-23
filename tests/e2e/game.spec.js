@@ -17,15 +17,20 @@ const LAST_SHOT = {
 const FINAL = LAST_SHOT.lanes.with(4, [32, 64, 2, 4, 8, 16, 8]);
 
 /**
- * Opens the game on an exact board. Without lanes, storage is left as it is.
+ * Opens the game on an exact board. Without lanes, storage is left as it is. The largest block is null
+ * for a game saved before it was kept.
  * @param {import('@playwright/test').Page} page Page.
- * @param {{ lanes?: number[][], current?: number, next?: number, score?: number, over?: boolean, best?: number }} [setup] Board.
+ * @param {{ lanes?: number[][], current?: number, next?: number, score?: number, over?: boolean, best?: number, largest?: number | null }} [setup] Board.
  */
-async function open(page, { lanes, current = 4, next = 8, score = 0, over = false, best = 0 } = {}) {
+async function open(
+  page,
+  { lanes, current = 4, next = 8, score = 0, over = false, best = 0, largest = Math.max(0, ...(lanes ?? []).flat()) } = {},
+) {
   const game = lanes && {
     lanes: lanes.map((blocks, lane) => blocks.map((value, row) => ({ id: 10 + lane * 10 + row, value }))),
     current: { id: 1, value: current },
     next: { id: 2, value: next },
+    best: largest ?? undefined,
     score,
     rng: 7,
     nextId: 100,
@@ -214,7 +219,69 @@ test('reaching 2048 is celebrated and play goes on', async ({ page }) => {
   await page.keyboard.press('3');
   await expect(page.getByTestId('celebration')).toBeVisible();
   await page.keyboard.press('1');
-  await expectBoard(page, [[2], [], [2048], [], []]);
+  // The 2 that was waiting has become a 4, the smallest block still in play.
+  await expectBoard(page, [[4], [], [2048], [], []]);
+});
+
+test('making 2048 clears the small blocks away and says so', async ({ page }) => {
+  await open(page, { lanes: [[16], [2, 16], [1024, 512, 256, 128, 64, 32], [], []], current: 32, next: 2 });
+  // The effect is too short to be polled for, so the page notes the blocks that show it.
+  await page.getByTestId('board').evaluate((board) => {
+    new MutationObserver(() => {
+      const leaving = [...board.querySelectorAll('.retired')].map((tile) => /** @type {HTMLElement} */ (tile).dataset.value);
+      if (leaving.length > 0) document.documentElement.dataset.leaving = leaving.join();
+    }).observe(board, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  });
+  await page.keyboard.press('3');
+  await expect(page.locator('html')).toHaveAttribute('data-leaving', '2');
+  await expect(page.getByTestId('current')).toHaveAttribute('data-value', '4');
+  await expectBoard(page, [[32], [], [2048], [], []]);
+  await expect(page.getByTestId('score')).toHaveText('4.064');
+  await expect(page.getByTestId('summary')).toContainText('Bạn đã tạo được khối 2048! Mọi khối nhỏ hơn 4 rời cuộc chơi.');
+  expect(Number(await page.getByTestId('next').getAttribute('data-value'))).toBeGreaterThanOrEqual(4);
+});
+
+test('a game saved before small blocks left the board is played on, and the record stays', async ({ page }) => {
+  const lanes = [[16], [2, 16], [4096], [4], []];
+  await open(page, { lanes, current: 2, next: 32, score: 500, best: 90000, largest: null });
+  await expectBoard(page, [[32], [], [4096], [], []]);
+  await expect(page.getByTestId('score')).toHaveText('532');
+  await expect(page.getByTestId('best')).toHaveText('90.000');
+  await expect(page.getByTestId('current')).toHaveAttribute('data-value', '8');
+  await page.keyboard.press('5');
+  await expectBoard(page, [[32], [], [4096], [], [8]]);
+});
+
+test('a finished game goes on when an update frees a lane, and stays finished when it does not', async ({ page }) => {
+  const over = page.getByRole('dialog', { name: 'Hết lượt!' });
+  const saved = { current: 32, next: 8, score: 500, best: 900, over: true, largest: null };
+  await open(page, { ...saved, lanes: FINAL });
+  await expect(over).toBeVisible();
+  await expect(over).toContainText('900');
+
+  await open(page, { ...saved, lanes: FINAL.with(4, [32, 64, 2, 4, 8, 16, 2048]) });
+  await expect(over).toBeHidden();
+  await expect(page.getByTestId('over')).toHaveCount(0);
+  const before = await shownBoard(page);
+  expect(before).not.toContain('[2,');
+  await page.keyboard.press('1');
+  await expect.poll(() => shownBoard(page)).not.toBe(before);
+  await expect(page.getByTestId('summary')).toContainText('Bắn 32 vào làn 1.');
+});
+
+test('a broken game is dropped, while the record and settings stay', async ({ page }) => {
+  await open(page, { lanes: [[4], [], [], [], []], score: 100, best: 90000 });
+  await page.evaluate((key) => {
+    const game = JSON.parse(localStorage.getItem(key) ?? '');
+    game.lanes[0][0].value = 3;
+    localStorage.setItem(key, JSON.stringify(game));
+  }, KEYS.game);
+  await page.reload();
+  await expectBoard(page, [[], [], [], [], []]);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('score')).toHaveText('0');
+  await expect(page.getByTestId('best')).toHaveText('90.000');
+  await expect(page.getByRole('button', { name: 'Âm thanh' })).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('a reload keeps the game', async ({ page }) => {
@@ -375,6 +442,58 @@ test('aiming on while a shot waits its turn is kept', async ({ page }) => {
   await expect(page.getByTestId('current')).toHaveAttribute('data-lane', '3');
 });
 
+/** Replaces Web Audio before the page loads, and lists the frequency of every note in `window.notes`. */
+function recordNotes() {
+  const notes = /** @type {number[]} */ ([]);
+  const param = () => ({ setValueAtTime() {}, exponentialRampToValueAtTime() {} });
+  const node = (/** @type {object} */ extra) => ({ connect: (/** @type {unknown} */ to) => to, ...extra });
+  const audio = class {
+    state = 'running';
+    currentTime = 0;
+    destination = {};
+    createGain = () => node({ gain: param() });
+    createOscillator() {
+      const frequency = { ...param(), setValueAtTime: (/** @type {number} */ hz) => notes.push(hz) };
+      return node({ frequency, start() {}, stop() {} });
+    }
+  };
+  Object.assign(window, { notes, AudioContext: audio });
+}
+
+test('leaving for another mode stops the shot that plays out, and coming back finds it settled', async ({ page }) => {
+  await page.addInitScript(recordNotes);
+  await open(page, { lanes: [[], [], [1024, 512, 256, 128, 64, 32], [], []], current: 32, next: 2 });
+  await page.getByRole('button', { name: 'Âm thanh' }).click();
+  const countNotes = () => page.evaluate(() => /** @type {any} */ (window).notes.length);
+  await page.keyboard.press('3');
+  // The second shot waits for the first, and must not be made on a screen that is gone.
+  await page.keyboard.press('1');
+  await page.evaluate(() => (location.hash = '#/hex-19'));
+  await expect(page.getByTestId('board')).toHaveCount(0);
+  const heard = await countNotes();
+  expect(heard).toBeGreaterThan(0);
+  // Longer than the whole chain and its celebration take.
+  await page.waitForTimeout(1800);
+  expect(await countNotes()).toBe(heard);
+
+  await page.goBack();
+  await expectBoard(page, [[], [], [2048], [], []]);
+  await expect(page.getByTestId('score')).toHaveText('4.032');
+  await expect(page.getByTestId('best')).toHaveText('4.032');
+  await expect(page.getByTestId('current')).toHaveAttribute('data-value', '4');
+});
+
+test('a refused shot that waited its turn does not hide the result of the one before', async ({ page }) => {
+  await open(page, { lanes: [[], [], FULL, [], []], current: 2, next: 16 });
+  await page.evaluate(() => {
+    for (const key of ['3', '3']) window.dispatchEvent(new KeyboardEvent('keydown', { key }));
+  });
+  const summary = page.getByTestId('summary');
+  await expect(summary).toContainText('Làn 3 đã đầy, không nhận khối 16.');
+  await expect(summary).toContainText('Gộp 1 lần thành 4. Thêm 4 điểm.');
+  await expectBoard(page, [[], [], [2, 4, 8, 16, 32, 64, 4], [], []]);
+});
+
 test('a new game started during a chain keeps the whole record', async ({ page }) => {
   await open(page, { lanes: [[], [], [1024, 512, 256, 128, 64, 32, 16], [], []], current: 16 });
   await page.evaluate(() => {
@@ -496,7 +615,13 @@ for (const [width, height] of [
 ]) {
   test(`fits ${width} x ${height} without scrolling`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await open(page, { lanes: [[16384, 1024], [2048], FULL, [8], []], score: 12345678, best: 123456789 });
+    await open(page, {
+      lanes: [[16384, 1024], [2048], FULL.map((value) => value * 16), [128], []],
+      current: 64,
+      next: 128,
+      score: 12345678,
+      best: 123456789,
+    });
     const lane = await page.getByRole('button', { name: 'Làn 1' }).boundingBox();
     expect(lane?.width).toBeGreaterThanOrEqual(43);
     expect(await page.evaluate(measureOverflow)).toEqual({ x: 0, y: 0, clipped: [], tiny: [] });

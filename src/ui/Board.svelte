@@ -200,7 +200,15 @@
   <div class="tiles" aria-hidden="true">
     {#each session.tiles as tile (tile.id)}
       <div
-        class={['column', { shaken: laneOf(tile) === session.shakenLane, absorbed: tile.absorbed, loaded: isLoaded(tile) }]}
+        class={[
+          'column',
+          {
+            shaken: laneOf(tile) === session.shakenLane,
+            absorbed: tile.absorbed,
+            retired: tile.retired,
+            loaded: isLoaded(tile),
+          },
+        ]}
         data-testid={isLoaded(tile) ? 'current' : 'tile'}
         data-lane={laneOf(tile)}
         data-row={tile.row}
@@ -400,6 +408,13 @@
   .absorbed .fit {
     transform: scale(0.8);
     transition: transform 70ms ease-in;
+  }
+  .retired .fit {
+    opacity: 0;
+    transform: scale(0.35) rotate(20deg);
+    transition:
+      transform 200ms ease-in,
+      opacity 200ms ease-in;
   }
   .shaken {
     animation: shake 280ms ease-in-out;

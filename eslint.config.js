@@ -23,7 +23,7 @@ export default defineConfig([
   { files: ['**/*.svelte', '**/*.svelte.js'], languageOptions: { parserOptions: { svelteConfig } } },
   {
     // The rules stay deterministic: the same seed and shots always replay the same game.
-    files: ['src/game/**/*.js'],
+    files: ['src/game/**/*.js', 'src/modes/**/*.js'],
     ignores: ['**/*.test.js'],
     rules: {
       'no-restricted-globals': ['error', 'window', 'document', 'localStorage', 'performance'],

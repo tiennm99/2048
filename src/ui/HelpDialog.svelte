@@ -7,9 +7,9 @@
 
   /** Cells are [column, row, value]; the shot block always lands in the middle of the lower row. */
   const EXAMPLES = [
-    { name: 'x2', text: 'Trúng 1 khối cùng số', around: [[1, 0, 4]], shot: 4, result: 8 },
-    { name: 'x4', text: 'Trúng 2 khối cùng số', around: [[0, 1, 2], [2, 1, 2]], shot: 2, result: 8 },
-    { name: 'x8', text: 'Trúng 3 khối cùng số', around: [[1, 0, 4], [0, 1, 4], [2, 1, 4]], shot: 4, result: 32 },
+    { name: '×2', text: 'Trúng 1 khối cùng số', around: [[1, 0, 4]], shot: 4, result: 8 },
+    { name: '×4', text: 'Trúng 2 khối cùng số', around: [[0, 1, 2], [2, 1, 2]], shot: 2, result: 8 },
+    { name: '×8', text: 'Trúng 3 khối cùng số', around: [[1, 0, 4], [0, 1, 4], [2, 1, 4]], shot: 4, result: 32 },
   ];
 </script>
 
@@ -47,6 +47,10 @@
       </p>
     </li>
   </ul>
+  <div class="more">
+    <p><strong>Liên hoàn:</strong> gộp xong các khối trượt lên, lại chạm khối cùng số thì gộp tiếp.</p>
+    <p><strong>Khối nhỏ:</strong> tạo được 2048 thì mọi khối 2 rời bàn, 4096 thì đến khối 4, cứ thế tiếp.</p>
+  </div>
   <p class="keys">Bàn phím: <kbd>←</kbd> <kbd>→</kbd> chọn làn, <kbd>Space</kbd> bắn, <kbd>1</kbd>–<kbd>5</kbd> bắn thẳng vào làn.</p>
   {#snippet actions()}
     <!-- svelte-ignore a11y_autofocus -->
@@ -121,8 +125,15 @@
   .no {
     color: var(--clay);
   }
+  .more,
   .keys {
     font-size: 0.875rem;
+    line-height: 1.35;
+  }
+  .more {
+    display: grid;
+    gap: 0.25rem;
+    margin-bottom: 0.5rem;
   }
   kbd {
     display: inline-block;
@@ -140,7 +151,26 @@
   @media (max-width: 380px) {
     li { --cell: 21px; padding: 0.25rem 0; }
     .intro { font-size: 0.875rem; }
-    ul { margin-block: 0.4rem 0; }
+    /* The examples stand side by side, each over its result; only the factor of the text has room. */
+    ul {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 0.4rem;
+      margin-block: 0.4rem;
+    }
+    li:not(.full) {
+      display: grid;
+      grid-template-columns: auto auto 1fr;
+      gap: 0.2rem 0.3rem;
+      border-top: 0;
+    }
+    li:not(.full) .mini { grid-column: 1 / -1; justify-self: start; }
+    li:not(.full) p { font-size: 0; }
+    .full {
+      grid-column: 1 / -1;
+      border-top: 1px solid var(--paper-line);
+    }
+    .more { margin-bottom: 0; font-size: 0.8125rem; }
     /* The long text runs under its picture, which takes fewer lines than a narrow column. */
     .full { display: flow-root; }
     .full .lanes { float: left; margin-right: 0.6rem; }
@@ -150,7 +180,12 @@
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       column-gap: 0.75rem;
-      margin-block: 0.5rem;
+      margin-block: 0.3rem;
+    }
+    .more {
+      gap: 0;
+      margin-bottom: 0;
+      font-size: 0.8125rem;
     }
     li + li {
       border-top: 0;

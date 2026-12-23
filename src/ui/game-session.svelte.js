@@ -1,4 +1,4 @@
-import { COLS, maxValue, newGame, shoot } from '../game/engine.js';
+import { COLS, newGame, shoot } from '../game/engine.js';
 import { loadBest, loadGame, loadSettings, saveBest, saveGame, saveSettings } from './storage.js';
 import { sounds, unlock } from './sound.js';
 import { tileText } from './tile-colors.js';
@@ -7,6 +7,7 @@ import { tileText } from './tile-colors.js';
 /** @typedef {import('../game/engine.js').GameState} GameState */
 /** @typedef {import('../game/engine.js').Step} Step */
 /** @typedef {import('../game/engine.js').MergeStep} MergeStep */
+/** @typedef {import('../game/engine.js').RetireStep} RetireStep */
 /**
  * @typedef {object} Tile
  * @property {number} id Block id; the same element follows the block for its whole life.
@@ -14,6 +15,7 @@ import { tileText } from './tile-colors.js';
  * @property {number} lane Lane, ignored while the tile waits in the launcher.
  * @property {number} row Row, or LAUNCH_ROW in the launcher.
  * @property {boolean} absorbed Whether it is sliding into another block.
+ * @property {boolean} retired Whether it is leaving the board because it has become too small.
  * @property {'none' | 'load' | 'pop'} effect Animation played when its face is drawn.
  */
 
@@ -25,6 +27,7 @@ const GOAL = 2048;
 const FLIGHT_MS = 120;
 const ABSORB_MS = 70;
 const SLIDE_MS = 70;
+const RETIRE_MS = 220;
 const SHAKE_MS = 300;
 const COMBO_MS = 1100;
 const CELEBRATION_MS = 3200;
@@ -44,7 +47,7 @@ export class GameSession {
   /** @type {Tile[]} Order never changes, so no element is moved in the page during a transition. */
   tiles = $state([]);
   aim = $state(Math.floor(COLS / 2));
-  /** @type {'idle' | 'flight' | 'absorb' | 'slide'} */
+  /** @type {'idle' | 'flight' | 'absorb' | 'retire' | 'slide'} */
   phase = $state('idle');
   score = $state(0);
   best = $state(0);
@@ -61,7 +64,7 @@ export class GameSession {
 
   /** @type {number | null} */
   #queued = null;
-  /** Changes with every new game, which stops the previous game's animation. */
+  /** Changes with every new game and when the screen closes, which stops the animation under way. */
   #round = 0;
   #gainKey = 0;
   /** @type {Record<string, ReturnType<typeof setTimeout>>} */
@@ -70,6 +73,7 @@ export class GameSession {
   constructor() {
     const saved = loadGame();
     this.best = Math.max(loadBest(), saved?.score ?? 0);
+    saveBest(this.best);
     this.#begin(saved ?? newGame(randomSeed()));
   }
 
@@ -89,12 +93,17 @@ export class GameSession {
     this.message = `Ván mới. Khối hiện tại ${this.game.current.value}, tiếp theo ${this.game.next.value}.`;
   }
 
-  /** @param {GameState} game Settled game to show. */
-  #begin(game) {
+  /** Stops everything that is still to come, a waiting shot included; the game is saved already. */
+  stop() {
     this.#round += 1;
     this.#queued = null;
     Object.values(this.#timers).forEach(clearTimeout);
     this.#timers = {};
+  }
+
+  /** @param {GameState} game Settled game to show. */
+  #begin(game) {
+    this.stop();
     // The record rises merge by merge on screen, so an animation cut short has not shown all of it.
     this.best = Math.max(this.best, this.game.score);
     this.game = game;
@@ -142,12 +151,13 @@ export class GameSession {
   /**
    * Shoots without moving the launcher, which only the player does.
    * @param {number} lane Lane index.
+   * @param {string} [news] What the shot before it did, when that has just been announced.
    */
-  #shoot(lane) {
+  #shoot(lane, news) {
     const before = this.game;
     const result = shoot(before, lane);
     if (!result) {
-      this.#refuse(lane);
+      this.#refuse(lane, news);
       return;
     }
     this.game = result.state;
@@ -156,12 +166,16 @@ export class GameSession {
     this.#play(before, lane, result.steps);
   }
 
-  /** @param {number} lane Full lane that was shot at. */
-  #refuse(lane) {
+  /**
+   * @param {number} lane Full lane that was shot at.
+   * @param {string} [news] Announcement that this one would replace before it is read, so it is repeated.
+   */
+  #refuse(lane, news) {
     this.shakenLane = lane;
     this.#later('shake', SHAKE_MS, () => (this.shakenLane = null));
     this.#sound('refuse');
-    this.#announce(`Làn ${lane + 1} đã đầy, không nhận khối ${this.game.current.value}.`);
+    const refusal = `Làn ${lane + 1} đã đầy, không nhận khối ${this.game.current.value}.`;
+    this.#announce(news ? `${news} ${refusal}` : refusal);
   }
 
   /**
@@ -174,7 +188,8 @@ export class GameSession {
     const round = this.#round;
     const stopped = () => round !== this.#round;
     this.combo = 0;
-    this.tiles.push(makeTile(this.game.current, 0, LAUNCH_ROW, 'load'));
+    // The next block moves up as the player saw it; if it has become too small, that shows in its turn.
+    this.tiles.push(makeTile(before.next, 0, LAUNCH_ROW, 'load'));
     let merges = 0;
     for (const step of steps) {
       if (step.type === 'land') {
@@ -182,6 +197,18 @@ export class GameSession {
         this.#place(step.lanes);
         this.#sound('shoot');
         await wait(FLIGHT_MS);
+        if (stopped()) return;
+        continue;
+      }
+      if (step.type === 'retire') {
+        this.phase = 'retire';
+        this.#markRetired(step);
+        await wait(RETIRE_MS);
+        if (stopped()) return;
+        this.phase = 'slide';
+        this.tiles = this.tiles.filter(({ retired }) => !retired);
+        this.#place(step.lanes);
+        await wait(SLIDE_MS);
         if (stopped()) return;
         continue;
       }
@@ -197,6 +224,13 @@ export class GameSession {
     }
     this.phase = 'idle';
     this.#finishShot(before, lane, steps, merges);
+  }
+
+  /** @param {RetireStep} step Blocks that leave the board; the one in the launcher grows instead. */
+  #markRetired({ floor, removed }) {
+    for (const { id } of removed) this.#tile(id).retired = true;
+    const loaded = this.#tile(this.game.current.id);
+    if (loaded.value < floor) Object.assign(loaded, { value: floor, effect: 'pop' });
   }
 
   /**
@@ -230,13 +264,15 @@ export class GameSession {
       const made = steps.flatMap((step) => (step.type === 'merge' ? [step.value] : []));
       parts.push(`Gộp ${merges} lần thành ${made.join(', ')}. Thêm ${game.score - before.score} điểm.`);
     }
-    // Blocks only ever grow, so a game crosses this line once, reloads included.
-    if (maxValue(before.lanes) < GOAL && maxValue(game.lanes) >= GOAL) {
+    // The largest block only ever grows, so a game crosses this line once, reloads included.
+    if (before.best < GOAL && game.best >= GOAL) {
       parts.push(`Bạn đã tạo được khối ${tileText(GOAL)}!`);
       this.celebrating = true;
       this.#later('celebration', CELEBRATION_MS, () => (this.celebrating = false));
       this.#sound('celebrate');
     }
+    const floor = steps.findLast((step) => step.type === 'retire')?.floor;
+    if (floor) parts.push(`Mọi khối nhỏ hơn ${floor} rời cuộc chơi.`);
     const queued = this.#queued;
     this.#queued = null;
     if (game.over) {
@@ -245,8 +281,9 @@ export class GameSession {
       this.#sound('over');
       return;
     }
-    this.#announce([...parts, `Khối hiện tại ${game.current.value}, tiếp theo ${game.next.value}.`].join(' '));
-    if (queued !== null) this.#shoot(queued);
+    const news = [...parts, `Khối hiện tại ${game.current.value}, tiếp theo ${game.next.value}.`].join(' ');
+    this.#announce(news);
+    if (queued !== null) this.#shoot(queued, news);
   }
 
   /** Forgets the lane chosen during the animation. */
@@ -323,5 +360,5 @@ export class GameSession {
  * @returns {Tile} Its tile.
  */
 function makeTile({ id, value }, lane, row, effect) {
-  return { id, value, lane, row, absorbed: false, effect };
+  return { id, value, lane, row, absorbed: false, retired: false, effect };
 }

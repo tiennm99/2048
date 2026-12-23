@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { COLS, ROWS, SPAWN_VALUES, canShoot, isGameState, maxValue, newGame, shoot } from './engine.js';
+import {
+  COLS,
+  ROWS,
+  canShoot,
+  floorOf,
+  isGameState,
+  maxValue,
+  newGame,
+  restoreGame,
+  shoot,
+  spawnPool,
+} from './engine.js';
+
+/** Values of new blocks until 2048 is made. */
+const START_POOL = [2, 4, 8, 16, 32];
 
 /** @typedef {import('./engine.js').GameState} GameState */
 /** @typedef {import('./engine.js').Block} Block */
@@ -21,6 +35,7 @@ function stateOf(board, current, { nextValue = 2, ...extra } = {}) {
     lanes,
     current: { id: id + 1, value: current },
     next: { id: id + 2, value: nextValue },
+    best: Math.max(0, ...Object.values(board).flat()),
     score: 0,
     rng: 1,
     nextId: id + 3,
@@ -63,6 +78,13 @@ function mustShoot(state, lane) {
 const mergesOf = (steps) => steps.flatMap((step) => (step.type === 'merge' ? [step.value] : []));
 
 /**
+ * Lists the smallest blocks in play that the steps announce.
+ * @param {import('./engine.js').Step[]} steps Steps of one shot.
+ * @returns {number[]} Values, in order.
+ */
+const floorsOf = (steps) => steps.flatMap((step) => (step.type === 'retire' ? [step.floor] : []));
+
+/**
  * Freezes a value and everything inside it.
  * @template T
  * @param {T} value Any plain data.
@@ -90,12 +112,24 @@ function picker(seed) {
 }
 
 /**
+ * Gives the smallest block in play, written as the milestones a player sees.
+ * @param {number[][]} lanes Values per lane.
+ * @returns {number} Its value.
+ */
+function referenceFloor(lanes) {
+  let floor = 2;
+  for (let goal = 2048; floor < 1024 && lanes.flat().some((value) => value >= goal); goal *= 2) floor *= 2;
+  return floor;
+}
+
+/**
  * Resolves a shot on a 5 x 8 grid of numbers, written from the rules and sharing no code with the
  * engine. Zero is an empty cell and the eighth row is the temporary one.
  * @param {number[][]} lanes Values per lane.
  * @param {number} lane Lane index.
  * @param {number} value Value shot.
- * @returns {{ lanes: number[][], merges: number[] }} Settled board and merge values in order.
+ * @returns {{ lanes: number[][], merges: number[], floors: number[] }} Settled board, merge values in
+ * order, and every new smallest block in play.
  */
 function referenceShot(lanes, lane, value) {
   const height = ROWS + 1;
@@ -118,10 +152,20 @@ function referenceShot(lanes, lane, value) {
   let x = lane;
   let y = lanes[lane].length;
   grid[x][y] = value;
+  const slideUp = () => {
+    for (const column of grid) {
+      const kept = column.filter(Boolean);
+      column.splice(0, height, ...kept, ...Array(height - kept.length).fill(0));
+    }
+  };
   /** @type {number[]} */
   const merges = [];
+  /** @type {number[]} */
+  const floors = [];
+  let floor = referenceFloor(lanes);
+  let scanOnly = false;
   for (;;) {
-    let group = flood(x, y);
+    let group = scanOnly ? new Set([0]) : flood(x, y);
     if (group.size === 1 && merges.length > 0) {
       for (let cell = 0; cell < height * COLS && group.size === 1; cell += 1) {
         const [row, column] = [Math.floor(cell / COLS), cell % COLS];
@@ -130,18 +174,25 @@ function referenceShot(lanes, lane, value) {
         if (found.size > 1) [group, x, y] = [found, column, row];
       }
     }
-    if (group.size === 1) break;
+    if (group.size === 1) {
+      const raised = referenceFloor(grid);
+      if (raised === floor) break;
+      floor = raised;
+      floors.push(floor);
+      for (const column of grid) column.forEach((block, row) => (column[row] = block < floor ? 0 : block));
+      slideUp();
+      scanOnly = true;
+      continue;
+    }
+    scanOnly = false;
     const merged = grid[x][y] * 2 ** (group.size - 1);
     for (const key of group) grid[Math.floor(key / height)][key % height] = 0;
     grid[x][y] = merged;
     merges.push(merged);
     y = grid[x].slice(0, y).filter(Boolean).length;
-    for (const column of grid) {
-      const kept = column.filter(Boolean);
-      column.splice(0, height, ...kept, ...Array(height - kept.length).fill(0));
-    }
+    slideUp();
   }
-  return { lanes: grid.map((column) => column.filter(Boolean)), merges };
+  return { lanes: grid.map((column) => column.filter(Boolean)), merges, floors };
 }
 
 /**
@@ -169,7 +220,7 @@ function expectSettled(lanes) {
  * @param {NonNullable<ReturnType<typeof shoot>>} result Result of the shot.
  */
 function expectConsistentSteps(before, lane, { state, steps }) {
-  const [land, ...merges] = steps;
+  const [land, ...others] = steps;
   expect(land).toEqual({
     type: 'land',
     id: before.current.id,
@@ -178,8 +229,17 @@ function expectConsistentSteps(before, lane, { state, steps }) {
   });
   let previous = land.lanes;
   let gained = 0;
-  for (const step of merges) {
-    if (step.type !== 'merge') throw new Error('only the first step may be a landing');
+  for (const step of others) {
+    if (step.type === 'land') throw new Error('only the first step may be a landing');
+    if (step.type === 'retire') {
+      const small = previous.flatMap((blocks, x) =>
+        blocks.flatMap(({ id, value }, row) => (value < step.floor ? [{ id, cell: { lane: x, row } }] : [])),
+      );
+      expect(step.removed).toEqual(small);
+      expect(step.lanes).toEqual(previous.map((blocks) => blocks.filter(({ value }) => value >= step.floor)));
+      previous = step.lanes;
+      continue;
+    }
     const kept = previous[step.cell.lane][step.cell.row];
     expect(kept.id).toBe(step.id);
     expect(step.absorbed.length).toBeGreaterThan(0);
@@ -214,9 +274,8 @@ const FULL = {
 const LANE_OF_SEVEN = [2, 4, 8, 16, 32, 64, 2];
 
 describe('board', () => {
-  it('has five lanes of seven rows and spawns 2 to 32', () => {
+  it('has five lanes of seven rows', () => {
     expect([COLS, ROWS]).toEqual([5, 7]);
-    expect(SPAWN_VALUES).toEqual([2, 4, 8, 16, 32]);
   });
 
   it('starts empty, with two blocks drawn and no score', () => {
@@ -361,6 +420,90 @@ describe('worked shots', () => {
   });
 });
 
+describe('small blocks', () => {
+  it.each([
+    [0, 2],
+    [1024, 2],
+    [2048, 4],
+    [4096, 8],
+    [262144, 512],
+    [524288, 1024],
+    [2 ** 20, 1024],
+    [2 ** 40, 1024],
+  ])('with a largest block of %i, the smallest in play is %i', (best, floor) => {
+    expect(floorOf(best)).toBe(floor);
+    expect(spawnPool(best)).toEqual([floor, floor * 2, floor * 4, floor * 8, floor * 16]);
+  });
+
+  // A 32 shot under this lane runs all the way up it and makes 2048.
+  const STACK = [1024, 512, 256, 128, 64, 32];
+  const CHAIN = [64, 128, 256, 512, 1024, 2048];
+
+  /** @type {{ name: string, before: Record<number, number[]>, after: Record<number, number[]>, merges: number[], floors: number[] }[]} */
+  const cases = [
+    {
+      name: 'leave when 2048 is made, and the lanes they leave merge on',
+      before: { 1: [16], 2: [2, 16], 3: STACK },
+      after: { 1: [32], 3: [2048] },
+      merges: [...CHAIN, 32],
+      floors: [4],
+    },
+    {
+      name: 'leave again when that makes the next milestone',
+      before: { 1: [4, 16], 2: [8, 512], 3: STACK.slice(1), 4: [2, 1024], 5: [1024] },
+      after: { 1: [16], 2: [8], 4: [4096] },
+      merges: [64, 128, 256, 512, 2048, 2048, 4096],
+      floors: [4, 8],
+    },
+    {
+      name: 'leave together when one merge passes two milestones',
+      before: { 1: [2, 4, 8], 2: [1024], 3: STACK.slice(1), 4: [1024] },
+      after: { 1: [8], 3: [4096] },
+      merges: [64, 128, 256, 512, 1024, 4096],
+      floors: [8],
+    },
+    {
+      name: 'stay below 2048',
+      before: { 1: [2, 4], 3: STACK.slice(1) },
+      after: { 1: [2, 4], 3: [1024] },
+      merges: [64, 128, 256, 512, 1024],
+      floors: [],
+    },
+  ];
+
+  it.each(cases)('$name', ({ before, after, merges, floors }) => {
+    const state = stateOf(before, 32);
+    const result = mustShoot(state, 2);
+    expect(valuesOf(result.state.lanes)).toEqual(fullBoard(after));
+    expect(mergesOf(result.steps)).toEqual(merges);
+    expect(floorsOf(result.steps)).toEqual(floors);
+    // The blocks that leave score nothing.
+    expect(result.state.score).toBe(merges.reduce((sum, merge) => sum + merge, 0));
+    expect(result.state.best).toBe(maxValue(result.state.lanes));
+    expectConsistentSteps(state, 2, result);
+    expect(isGameState(result.state)).toBe(true);
+  });
+
+  it('are raised in the launcher and not drawn any more', () => {
+    for (let rng = 0; rng < 50; rng += 1) {
+      for (const [nextValue, current] of [[2, 4], [4, 4], [32, 32]]) {
+        const before = stateOf({ 3: STACK }, 32, { nextValue, rng });
+        const { state } = mustShoot(before, 2);
+        expect(state.current).toEqual({ id: before.next.id, value: current });
+        expect([4, 8, 16, 32, 64]).toContain(state.next.value);
+      }
+    }
+  });
+
+  it('stop leaving at 1024', () => {
+    const stack = [2 ** 19, 2 ** 18, 2 ** 17, 2 ** 16, 2 ** 15, 2 ** 14];
+    const { state, steps } = mustShoot(stateOf({ 1: [1024], 3: stack }, 2 ** 14), 2);
+    expect(state.best).toBe(2 ** 20);
+    expect(floorsOf(steps)).toEqual([]);
+    expect(valuesOf(state.lanes)).toEqual(fullBoard({ 1: [1024], 3: [2 ** 20] }));
+  });
+});
+
 describe('legal lanes', () => {
   it('refuses a different block in a full lane and changes nothing', () => {
     const state = stateOf({ 3: LANE_OF_SEVEN }, 4);
@@ -378,7 +521,7 @@ describe('legal lanes', () => {
 
   it('accepts any block while a lane has room', () => {
     const { lanes } = stateOf({ 3: LANE_OF_SEVEN.slice(0, ROWS - 1) }, 2);
-    expect(SPAWN_VALUES.every((value) => canShoot(lanes, 2, value))).toBe(true);
+    expect(START_POOL.every((value) => canShoot(lanes, 2, value))).toBe(true);
   });
 
   it.each([-1, COLS])('refuses lane index %i', (lane) => {
@@ -394,7 +537,7 @@ describe('game over', () => {
 
   it('gives each spawn value one legal lane on the full board', () => {
     const { lanes } = stateOf(FULL, 2);
-    SPAWN_VALUES.forEach((value, index) => {
+    START_POOL.forEach((value, index) => {
       expect([0, 1, 2, 3, 4].filter((lane) => canShoot(lanes, lane, value))).toEqual([index]);
     });
   });
@@ -426,7 +569,7 @@ describe('spawning', () => {
     const game = newGame(7);
     const { state } = mustShoot(game, 0);
     expect(state.current).toEqual(game.next);
-    expect(SPAWN_VALUES).toContain(state.next.value);
+    expect(START_POOL).toContain(state.next.value);
     expect([game.current.id, game.next.id]).not.toContain(state.next.id);
   });
 
@@ -469,7 +612,7 @@ describe('spawning', () => {
 
   it('draws every value about equally often, within a game and across seeds', () => {
     const draws = 20000;
-    const within = new Map(SPAWN_VALUES.map((value) => [value, 0]));
+    const within = new Map(START_POOL.map((value) => [value, 0]));
     const across = new Map(within);
     let { rng } = newGame(99);
     for (let index = 0; index < draws; index += 1) {
@@ -536,6 +679,9 @@ describe('isGameState', () => {
     ['an id not handed out yet', (state) => (state.next.id = state.nextId)],
     ['a current block outside the spawn values', (state) => (state.current.value = 64)],
     ['a next block outside the spawn values', (state) => (state.next.value = 1024)],
+    ['a largest block that is not on the board', (state) => (state.best = 128)],
+    ['a largest block smaller than one on the board', (state) => (state.best = 32)],
+    ['a block that should have left', (state) => (state.lanes[0][1].value = state.best = 4096)],
     ['a negative score', (state) => (state.score = -4)],
     ['a fractional score', (state) => (state.score = 1.5)],
     ['a generator state beyond 32 bits', (state) => (state.rng = 2 ** 32)],
@@ -561,7 +707,86 @@ describe('isGameState', () => {
   });
 });
 
+describe('games saved without their largest block', () => {
+  /**
+   * @param {GameState} state Game.
+   * @returns {unknown} The same game as it was saved before small blocks left the board.
+   */
+  const asSaved = (state) => JSON.parse(JSON.stringify({ ...state, best: undefined }));
+
+  it('go on unchanged below 2048', () => {
+    for (const state of [newGame(3), stateOf({ 1: [16, 1024], 2: [4, 16] }, 4, { score: 70 })]) {
+      expect(isGameState(asSaved(state))).toBe(false);
+      expect(restoreGame(asSaved(state))).toEqual(state);
+    }
+  });
+
+  it('lose their small blocks from 2048 on, and the merges that follow score', () => {
+    const old = stateOf({ 1: [16, 4096], 2: [2, 4, 16, 8] }, 2, { nextValue: 32, score: 100 });
+    const state = /** @type {GameState} */ (restoreGame(asSaved(old)));
+    // The 16s meet when the 2 and the 4 are gone.
+    expect(valuesOf(state.lanes)).toEqual(fullBoard({ 1: [32, 4096], 2: [8] }));
+    expect(state).toMatchObject({ best: 4096, score: 132, rng: old.rng, nextId: old.nextId, over: false });
+    expect([state.current, state.next]).toEqual([
+      { id: old.current.id, value: 8 },
+      { id: old.next.id, value: 32 },
+    ]);
+    expect(isGameState(state)).toBe(true);
+  });
+
+  it('stay finished unless a lane is freed', () => {
+    const stuck = { ...FULL, 5: [32, 64, 2, 4, 8, 16, 64] };
+    const finished = stateOf(stuck, 32, { over: true });
+    expect(restoreGame(asSaved(finished))).toEqual(finished);
+    const large = stateOf({ ...stuck, 5: [32, 64, 2, 4, 8, 16, 4096] }, 32, { over: true });
+    const state = /** @type {GameState} */ (restoreGame(asSaved(large)));
+    expect(state.over).toBe(false);
+    expect(isGameState(state)).toBe(true);
+  });
+
+  it('are refused when they are damaged', () => {
+    const good = stateOf({ 1: [16, 64], 2: [4, 16] }, 4);
+    expect(restoreGame(asSaved({ ...good, current: { ...good.current, value: 64 } }))).toBeNull();
+    expect(restoreGame({ ...good, best: 128 })).toBeNull();
+    for (const data of [null, undefined, 1, 'game', [], {}]) expect(restoreGame(data)).toBeNull();
+  });
+
+  it('are given back as they are once they have it', () => {
+    const good = stateOf({ 1: [16, 64], 2: [4, 16] }, 4);
+    expect(restoreGame(good)).toBe(good);
+  });
+});
+
 describe('random games', () => {
+  /**
+   * Shoots, and checks the result against the rules written a second time.
+   * @param {GameState} state Game before the shot.
+   * @param {number} lane Lane index.
+   * @returns {ReturnType<typeof shoot>} Result of the shot.
+   */
+  function checkedShot(state, lane) {
+    const before = valuesOf(state.lanes);
+    const { value } = state.current;
+    const result = shoot(state, lane);
+    expect(result !== null).toBe(before[lane].length < ROWS || before[lane][ROWS - 1] === value);
+    if (!result) return null;
+    const expected = referenceShot(before, lane, value);
+    const after = valuesOf(result.state.lanes);
+    expect(after).toEqual(expected.lanes);
+    expect(mergesOf(result.steps)).toEqual(expected.merges);
+    expect(floorsOf(result.steps)).toEqual(expected.floors);
+    expectSettled(after);
+    expectConsistentSteps(state, lane, result);
+    const floor = referenceFloor(after);
+    const { current, next, over } = result.state;
+    expect(current).toEqual({ id: state.next.id, value: Math.max(state.next.value, floor) });
+    expect(START_POOL.map((start) => (start / 2) * floor)).toContain(next.value);
+    expect(Math.min(...after.flat())).toBeGreaterThanOrEqual(floor);
+    expect(over).toBe(after.every((blocks) => blocks.length === ROWS && blocks[ROWS - 1] !== current.value));
+    expect(isGameState(result.state)).toBe(true);
+    return result;
+  }
+
   // Thousands of shots, each checked twice, take longer than the default limit on a slow machine.
   it('follow the rules on every shot until the game ends', { timeout: 60_000 }, () => {
     const seen = { shots: 0, refused: 0, intoFullLane: 0, remote: 0, overs: 0 };
@@ -570,28 +795,13 @@ describe('random games', () => {
       let state = newGame(seed);
       for (let turn = 0; turn < 2000 && !state.over; turn += 1) {
         const lane = pick(COLS);
-        const before = valuesOf(state.lanes);
-        const { value } = state.current;
-        const legal = before[lane].length < ROWS || before[lane][ROWS - 1] === value;
-        const result = shoot(state, lane);
-        expect(result !== null).toBe(legal);
+        const result = checkedShot(state, lane);
         if (!result) {
           seen.refused += 1;
           continue;
         }
-        const expected = referenceShot(before, lane, value);
-        const after = valuesOf(result.state.lanes);
-        expect(after).toEqual(expected.lanes);
-        expect(mergesOf(result.steps)).toEqual(expected.merges);
-        expectSettled(after);
-        expectConsistentSteps(state, lane, result);
-        expect(result.state.current).toEqual(state.next);
-        expect(result.state.over).toBe(
-          after.every((blocks) => blocks.length === ROWS && blocks[ROWS - 1] !== state.next.value),
-        );
-        expect(isGameState(result.state)).toBe(true);
         seen.shots += 1;
-        if (before[lane].length === ROWS) seen.intoFullLane += 1;
+        if (state.lanes[lane].length === ROWS) seen.intoFullLane += 1;
         if (result.steps.some((step) => step.type === 'merge' && step.id !== state.current.id)) seen.remote += 1;
         ({ state } = result);
       }
@@ -600,5 +810,34 @@ describe('random games', () => {
     }
     // The run is only meaningful when it reaches the rare situations too.
     for (const count of Object.values(seen)) expect(count).toBeGreaterThan(20);
+  });
+
+  it('follow the rules at every milestone', { timeout: 60_000 }, () => {
+    const seen = { milestones: 0, removed: 0, mergedAfter: 0, last: 0 };
+    for (let seed = 1; seed <= 300; seed += 1) {
+      const pick = picker(seed);
+      // A lane one short chain away from the next milestone; the other lanes fill up at random.
+      const goal = 2 ** (11 + (seed % 9));
+      const floor = goal / 1024;
+      const pool = START_POOL.map((start) => (start / 2) * floor);
+      const stack = [512, 256, 128, 64, 32, 16].map((step) => step * floor);
+      let state = stateOf({ 5: stack }, pool[pick(5)], { nextValue: pool[pick(5)], rng: seed });
+      for (let turn = 0; turn < 120 && !state.over; turn += 1) {
+        const last = state.current.value === stack[5] && valuesOf(state.lanes)[4].join() === stack.join();
+        const lane = last && turn > 12 ? 4 : pick(4);
+        const result = checkedShot(state, lane);
+        if (!result) continue;
+        const retired = result.steps.findIndex((step) => step.type === 'retire');
+        if (retired > 0) {
+          const step = /** @type {import('./engine.js').RetireStep} */ (result.steps[retired]);
+          seen.milestones += 1;
+          if (step.removed.length > 0) seen.removed += 1;
+          if (retired < result.steps.length - 1) seen.mergedAfter += 1;
+          if (step.floor === 1024) seen.last += 1;
+        }
+        ({ state } = result);
+      }
+    }
+    for (const count of Object.values(seen)) expect(count).toBeGreaterThan(5);
   });
 });

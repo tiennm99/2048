@@ -1,4 +1,4 @@
-import { isGameState } from '../game/engine.js';
+import { restoreGame } from '../game/engine.js';
 
 /** @typedef {import('../game/engine.js').GameState} GameState */
 /** @typedef {{ sound: boolean, seenHelp: boolean }} Settings */
@@ -38,8 +38,7 @@ function write(key, value) {
  * @returns {GameState | null} Saved game, or null when there is no valid one.
  */
 export function loadGame() {
-  const data = read(GAME_KEY);
-  return isGameState(data) ? data : null;
+  return restoreGame(read(GAME_KEY));
 }
 
 /**

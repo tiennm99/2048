@@ -5,11 +5,14 @@
    *   title: string,
    *   onclose: () => void,
    *   guarded?: boolean,
+   *   wide?: boolean,
+   *   closable?: boolean,
+   *   head?: import('svelte').Snippet,
    *   children: import('svelte').Snippet,
-   *   actions: import('svelte').Snippet,
+   *   actions?: import('svelte').Snippet,
    * }}
    */
-  const { open, title, onclose, guarded = false, children, actions } = $props();
+  const { open, title, onclose, guarded = false, wide = false, closable = false, head, children, actions } = $props();
   const titleId = $props.id();
 
   /** How long a guarded dialog ignores presses that were meant for the page under it. */
@@ -54,11 +57,17 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby={titleId} {onclose} {onclick} {onkeydown}>
+<dialog bind:this={dialog} class={{ wide }} aria-labelledby={titleId} {onclose} {onclick} {onkeydown}>
   <div class="sheet">
     <h2 id={titleId}>{title}</h2>
+    {#if closable}
+      <button type="button" class="close" aria-label="Đóng" onclick={() => dialog.close()}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    {/if}
+    {@render head?.()}
     <div class="body">{@render children()}</div>
-    <div class="actions" inert={guarded && !ready}>{@render actions()}</div>
+    {#if actions}<div class="actions" inert={guarded && !ready}>{@render actions()}</div>{/if}
   </div>
 </dialog>
 
@@ -82,10 +91,45 @@
   dialog::backdrop {
     background: rgb(9 32 28 / 0.62);
   }
+  /* A wide dialog keeps its size while its content changes. */
+  .wide {
+    width: min(62rem, calc(100vw - 1.5rem));
+    height: calc(100dvh - 1.5rem);
+    max-height: 54rem;
+  }
+  .wide .body {
+    flex: 1;
+  }
+  .close {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.6rem;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .close:hover {
+    background: rgb(29 101 82 / 0.14);
+  }
+  .close svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+  }
   .sheet {
+    position: relative;
     display: flex;
     flex-direction: column;
     max-height: inherit;
+  }
+  .wide .sheet {
+    height: 100%;
   }
   h2 {
     padding: 1rem 1.25rem 0.25rem;
@@ -116,7 +160,7 @@
     flex: 1 1 auto;
   }
   @media (min-width: 560px) and (max-height: 500px) {
-    dialog {
+    dialog:not(.wide) {
       width: min(40rem, calc(100vw - 1.5rem));
     }
   }

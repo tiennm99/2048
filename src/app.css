@@ -16,32 +16,6 @@
   --clay: #c0392b;
   --lime: #a6d63f;
   --refusal: #ff7a66;
-
-  --stage-rows: 10;
-  --frame: 8px;
-  --gap: 8px;
-  --pad-top: max(var(--gap), env(safe-area-inset-top));
-  --pad-bottom: max(var(--gap), env(safe-area-inset-bottom));
-  --pad-left: max(var(--gap), env(safe-area-inset-left));
-  --pad-right: max(var(--gap), env(safe-area-inset-right));
-
-  /* Portrait: the tools, the scores and the footer take fixed strips and the board gets the rest. */
-  --tools-h: 44px;
-  --scores-h: 46px;
-  --footer-h: 22px;
-  /* Below the smallest playable size the page scrolls instead, as it does at a high browser zoom. */
-  --cell: max(
-    36px,
-    min(
-      (100dvw - var(--pad-left) - var(--pad-right) - 2 * var(--frame) - 4px) / 5,
-      (
-          100dvh - var(--pad-top) - var(--pad-bottom) - var(--tools-h) - var(--scores-h) - var(--footer-h) - 3 *
-            var(--gap) - 2 * var(--frame) - 6px
-        ) / var(--stage-rows)
-    )
-  );
-  /* Width of a lane; the height of a block is always one cell. */
-  --lane: var(--cell);
 }
 
 @layer base {
@@ -73,12 +47,38 @@
 }
 
 .app {
+  --stage-rows: 10;
+  --frame: 8px;
+  --gap: 8px;
+  --pad-top: max(var(--gap), env(safe-area-inset-top));
+  --pad-bottom: max(var(--gap), env(safe-area-inset-bottom));
+  --pad-left: max(var(--gap), env(safe-area-inset-left));
+  --pad-right: max(var(--gap), env(safe-area-inset-right));
+
+  /* Portrait: the tools, the scores and the bottom bar take fixed strips and the board gets the rest. */
+  --tools-h: 44px;
+  --scores-h: 46px;
+  --footer-h: 44px;
+  /* Below the smallest playable size the page scrolls instead, as it does at a high browser zoom. */
+  --cell: max(
+    36px,
+    min(
+      (100dvw - var(--pad-left) - var(--pad-right) - 2 * var(--frame) - 4px) / 5,
+      (
+          100dvh - var(--pad-top) - var(--pad-bottom) - var(--tools-h) - var(--scores-h) - var(--footer-h) - 3 *
+            var(--gap) - 2 * var(--frame) - 6px
+        ) / var(--stage-rows)
+    )
+  );
+  /* Width of a lane; the height of a block is always one cell. */
+  --lane: var(--cell);
+
   display: grid;
   grid-template:
-    'title tools' var(--tools-h)
-    'scores scores' var(--scores-h)
-    'window window' 1fr
-    'footer footer' var(--footer-h) / minmax(0, 1fr) auto;
+    'title title tools' var(--tools-h)
+    'scores scores scores' var(--scores-h)
+    'window window window' 1fr
+    'modes footer footer' var(--footer-h) / auto minmax(0, 1fr) auto;
   gap: var(--gap);
   max-width: 34rem;
   min-height: 100dvh;
@@ -158,11 +158,30 @@ h1 b {
 .hint {
   display: none;
 }
+.btn.modes {
+  display: flex;
+  grid-area: modes;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: var(--shutter);
+  color: #fff;
+  white-space: nowrap;
+}
+.btn.modes:hover {
+  background: var(--shutter-edge);
+}
+.modes svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: currentcolor;
+}
 footer {
   grid-area: footer;
   font-size: 0.8rem;
   line-height: var(--footer-h);
-  text-align: center;
+  text-align: right;
 }
 
 .btn {
@@ -243,84 +262,144 @@ footer {
   height: var(--cell);
 }
 
-/* Short phones: the scores move up beside the tools, which gives their strip to the board. */
+/* Short phones and tall boards: the scores move up beside the tools, which gives their strip to the board. */
 @media (max-height: 620px) and (not ((min-aspect-ratio: 1/1) and (min-width: 560px) and (min-height: 260px))) {
-  :root {
+  .shooter {
+    grid-template:
+      'scores scores tools' var(--tools-h)
+      'window window window' 1fr
+      'modes footer footer' var(--footer-h) / auto minmax(0, 1fr) auto;
+  }
+  .compact {
     --gap: 6px;
     --frame: 6px;
     --scores-h: calc(-1 * var(--gap));
-  }
-  .app {
-    grid-template:
-      'scores tools' var(--tools-h)
-      'window window' 1fr
-      'footer footer' var(--footer-h) / minmax(0, 1fr) auto;
-  }
-  h1 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .scores {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    border-radius: 6px;
-    background: var(--paper);
-  }
-  .scores > div,
-  .scores.long > div {
-    flex-direction: row;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0 0.6rem;
-    height: calc(var(--tools-h) / 2);
-    background: none;
-    line-height: 1;
-  }
-  .scores dt {
-    font-size: 0.72rem;
-  }
-  .scores dd,
-  .scores.long dd {
-    flex: 1;
-    text-align: right;
-    font-size: 1rem;
+    h1 {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .scores {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      border-radius: 6px;
+      background: var(--paper);
+    }
+    .scores > div,
+    .scores.long > div {
+      flex-direction: row;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0 0.6rem;
+      height: calc(var(--tools-h) / 2);
+      background: none;
+      line-height: 1;
+    }
+    .scores dt {
+      font-size: 0.72rem;
+    }
+    .scores dd,
+    .scores.long dd {
+      flex: 1;
+      text-align: right;
+      font-size: 1rem;
+    }
   }
 }
 
 /* Very narrow phones: the scores get the little width there is. */
 @media (max-width: 340px) {
-  .scores > div {
-    padding: 0 0.4rem;
-  }
-  .scores dt {
-    font-size: 0.65rem;
-  }
-  .scores dd,
-  .scores.long dd {
-    font-size: 0.95rem;
+  .app {
+    .scores > div {
+      padding: 0 0.4rem;
+    }
+    .scores dt {
+      font-size: 0.65rem;
+    }
+    .scores dd,
+    .scores.long dd {
+      font-size: 0.95rem;
+    }
   }
 }
 @media (max-width: 310px) and (max-height: 620px) {
-  .scores > div,
-  .scores.long > div {
-    gap: 0.25rem;
-    padding: 0 0.3rem;
+  .compact {
+    .scores > div,
+    .scores.long > div {
+      gap: 0.25rem;
+      padding: 0 0.3rem;
+    }
+    .scores dt {
+      font-size: 0.6rem;
+    }
+    .scores dd,
+    .scores.long dd {
+      font-size: 0.75rem;
+    }
   }
-  .scores dt {
-    font-size: 0.6rem;
+}
+
+@media (max-width: 310px) {
+  .btn.modes {
+    padding-inline: 0.5rem;
   }
-  .scores dd,
-  .scores.long dd {
-    font-size: 0.75rem;
+  footer {
+    font-size: 0.7rem;
   }
+}
+
+/* Any other mode: the board takes what its numbers and buttons leave. */
+.generic {
+  /* Stripes of the shutters. */
+  --cell: 56px;
+  --largest-unit: 150px;
+  --note-h: 20px;
+  --scores-h: 40px;
+  grid-template:
+    'title title tools' var(--tools-h)
+    'scores scores scores' var(--scores-h)
+    'info info info' auto
+    'window window window' minmax(11rem, 1fr)
+    'controls controls controls' auto
+    'modes footer footer' var(--footer-h) / auto minmax(0, 1fr) auto;
+}
+@media (max-height: 620px) and (not ((min-aspect-ratio: 1/1) and (min-width: 560px) and (min-height: 260px))) {
+  .generic.compact {
+    grid-template:
+      'scores scores tools' var(--tools-h)
+      'info info info' auto
+      'window window window' minmax(11rem, 1fr)
+      'controls controls controls' auto
+      'modes footer footer' var(--footer-h) / auto minmax(0, 1fr) auto;
+  }
+}
+.generic h1 {
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  white-space: normal;
+  text-wrap: balance;
+}
+.generic .window {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.controls {
+  display: flex;
+  grid-area: controls;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
 }
 
 /* Wide screens: the open shutters on both sides of the window carry the texts and controls. */
 @media (min-aspect-ratio: 1/1) and (min-width: 560px) and (min-height: 260px) {
-  :root {
+  .app {
     --gap: clamp(6px, 3dvh, 28px);
     --frame: clamp(4px, 1.2dvh, 10px);
     --panel: clamp(150px, 23dvw, 250px);
@@ -331,8 +410,6 @@ footer {
     );
     /* Blocks are wider than tall where the height is short, so that a finger still fits a lane. */
     --lane: max(var(--cell), min(44px, var(--lane-room)));
-  }
-  .app {
     grid-template: minmax(0, 1fr) / var(--panel) auto var(--panel);
     align-items: center;
     justify-content: center;
@@ -420,10 +497,91 @@ footer {
   footer {
     margin-top: auto;
     line-height: 1.4;
+    text-align: center;
+  }
+  .btn.modes {
+    padding-block: 0;
+    border: 0;
+    background: #ffd45c;
+    color: var(--text);
+  }
+  .btn.modes:hover {
+    background: #ffe7a6;
+  }
+
+  .generic {
+    --panel: clamp(160px, 23dvw, 250px);
+    --frame: clamp(5px, 1.2dvh, 10px);
+    grid-template: auto / var(--panel) auto var(--panel);
+    align-content: center;
+    align-items: stretch;
+  }
+  /* A note stands below the window, so full shutters leave room for it. */
+  .generic:has(.said) {
+    --note-room: calc(var(--note-h) + 6px);
+  }
+  .generic .window {
+    position: relative;
+    justify-content: center;
+  }
+  .generic .shutter {
+    /* Holds the hidden texts too, which would otherwise reach out of a full shutter. */
+    position: relative;
+    height: auto;
+    max-height: calc(100dvh - var(--pad-top) - var(--pad-bottom) - 2 * var(--note-room, 0px));
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .generic h1 {
+    font-size: clamp(1.1rem, min(4.4dvh, 2.4dvw), 1.75rem);
+  }
+  .controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+/* Low screens: the common tools share one row, which leaves the height to the buttons of the mode. */
+@media (min-aspect-ratio: 1/1) and (min-width: 560px) and (min-height: 260px) and (max-height: 560px) {
+  .generic .shutter {
+    gap: 6px;
+    padding: 8px clamp(6px, 1.4dvw, 14px);
+    border-width: 4px;
+  }
+  .generic .controls {
+    gap: 6px;
+  }
+  .generic .tools {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .generic .tool {
+    flex: 1;
+    justify-content: center;
+    padding: 0;
+  }
+  .generic .tool span {
+    display: none;
+  }
+  .generic footer {
+    font-size: 0.72rem;
+  }
+}
+/* Very low screens: the tools of the shooter stand in two columns. */
+@media (min-aspect-ratio: 1/1) and (min-width: 560px) and (min-height: 260px) and (max-height: 310px) {
+  .shooter .tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shooter .tool {
+    justify-content: center;
+  }
+  .shooter .tool span {
+    display: none;
   }
 }
 @media (min-aspect-ratio: 1/1) and (min-width: 560px) and (min-height: 260px) and (max-height: 500px) {
-  :root {
+  .app {
     --stage-rows: 9.34;
   }
 }
@@ -442,6 +600,9 @@ footer {
   .hint {
     display: block;
     line-height: 2;
+  }
+  .hint span {
+    display: block;
   }
   .hint kbd {
     display: inline-block;

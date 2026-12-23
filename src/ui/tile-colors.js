@@ -42,14 +42,47 @@ const LOOKS = [
   ['#686510', '#464405', '#ffffff', 'steps'],
 ];
 
+/** @type {Record<NonNullable<import('../modes/contract.js').ViewTile['tone']>, [string, string, string]>} */
+const TONES = {
+  red: ['#c5352c', '#93211b', '#ffffff'],
+  blue: ['#2558bd', '#173b86', '#ffffff'],
+  stone: ['#9c9a8e', '#b9b7ab', '#1c1a14'],
+  // White and green, since the cream of a 2 would make a sign look like a number.
+  tool: ['#ffffff', '#6fc792', '#0f3a30'],
+};
+
 /**
- * Gives the look of a block. Colours start over past the last one; the number always tells them apart.
+ * Gives the look of a colour step. Past the last colour they start over with other motifs; the text
+ * always tells the tiles apart.
+ * @param {number} step Colour step, a whole number from 0 up.
+ * @param {keyof typeof TONES} [tone] Colours that replace those of the step.
+ * @returns {TileLook} Colours and motif.
+ */
+export function stepLook(step, tone) {
+  const look = LOOKS[step % LOOKS.length];
+  const [tile, motif, ink] = tone ? TONES[tone] : look;
+  const shapes = Object.keys(MOTIFS);
+  const turn = Math.floor(step / LOOKS.length) * 5;
+  const shape = turn === 0 ? look[3] : shapes[(shapes.indexOf(look[3]) + turn) % shapes.length];
+  return { tile, motif, ink, path: MOTIFS[/** @type {keyof typeof MOTIFS} */ (shape)] };
+}
+
+/**
+ * Gives the colour step of a power of two.
+ * @param {number} value Block value, from 2 up.
+ * @returns {number} 0 for 2, 1 for 4 and so on.
+ */
+export function valueStep(value) {
+  return Math.round(Math.log2(value)) - 1;
+}
+
+/**
+ * Gives the look of a block.
  * @param {number} value Block value, a power of two from 2 up.
  * @returns {TileLook} Colours and motif.
  */
 export function tileLook(value) {
-  const [tile, motif, ink, shape] = LOOKS[(Math.round(Math.log2(value)) - 1) % LOOKS.length];
-  return { tile, motif, ink, path: MOTIFS[shape] };
+  return stepLook(valueStep(value));
 }
 
 /**

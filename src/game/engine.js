@@ -7,8 +7,13 @@
 export const COLS = 5;
 /** Number of blocks a lane holds. */
 export const ROWS = 7;
-/** Values a new block can have, each equally likely. */
-export const SPAWN_VALUES = Object.freeze([2, 4, 8, 16, 32]);
+
+/** New blocks are the smallest block in play times one of these, each equally likely. */
+const SPAWN_STEPS = Object.freeze([1, 2, 4, 8, 16]);
+/** The largest block is this many times the smallest one in play, so 2s leave once 2048 is made. */
+const REACH = 512;
+/** The smallest block in play never grows past this; without a limit a careful game could go on for ever. */
+const MAX_FLOOR = 1024;
 
 /** Block ids stay below this, far from where adding 1 to a number stops working. */
 const MAX_ID = 2 ** 32;
@@ -20,6 +25,7 @@ const MAX_ID = 2 ** 32;
  * @property {Block[][]} lanes Blocks of each lane, top row first.
  * @property {Block} current Block to shoot now.
  * @property {Block} next Block that follows.
+ * @property {number} best Largest block of this game so far, 0 before the first shot.
  * @property {number} score Sum of the values of all merged blocks.
  * @property {number} rng State of the random generator, an unsigned 32-bit integer.
  * @property {number} nextId Id of the next spawned block.
@@ -41,19 +47,45 @@ const MAX_ID = 2 ** 32;
  * @property {number} value Value of the merged block; also the points gained.
  * @property {Block[][]} lanes Board after the merge and after gravity.
  */
-/** @typedef {LandStep | MergeStep} Step */
+/**
+ * @typedef {object} RetireStep
+ * @property {'retire'} type Kind of step.
+ * @property {number} floor Smallest block in play from now on.
+ * @property {{ id: number, cell: Cell }[]} removed Blocks below it, which leave the board; may be none.
+ * @property {Block[][]} lanes Board after they left and after gravity.
+ */
+/** @typedef {LandStep | MergeStep | RetireStep} Step */
+
+/**
+ * Gives the smallest block in play. Smaller ones leave the board and are not drawn any more.
+ * @param {number} best Largest block of the game so far.
+ * @returns {number} Its value.
+ */
+export function floorOf(best) {
+  return Math.min(Math.max(best / REACH, 2), MAX_FLOOR);
+}
+
+/**
+ * Lists the values a new block can have, each equally likely.
+ * @param {number} best Largest block of the game so far.
+ * @returns {number[]} Values, smallest first.
+ */
+export function spawnPool(best) {
+  return SPAWN_STEPS.map((step) => step * floorOf(best));
+}
 
 /**
  * Draws the value of a new block (mulberry32, one draw per block).
  * @param {number} rng Generator state.
+ * @param {number} best Largest block of the game so far.
  * @returns {{ rng: number, value: number }} New generator state and the block's value.
  */
-function spawnValue(rng) {
+function spawnValue(rng, best) {
   const state = (rng + 0x6d2b79f5) >>> 0;
   let t = Math.imul(state ^ (state >>> 15), state | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   const fraction = ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-  return { rng: state, value: SPAWN_VALUES[Math.floor(fraction * SPAWN_VALUES.length)] };
+  return { rng: state, value: spawnPool(best)[Math.floor(fraction * SPAWN_STEPS.length)] };
 }
 
 /**
@@ -62,12 +94,13 @@ function spawnValue(rng) {
  * @returns {GameState} New game.
  */
 export function newGame(seed) {
-  const first = spawnValue(seed >>> 0);
-  const second = spawnValue(first.rng);
+  const first = spawnValue(seed >>> 0, 0);
+  const second = spawnValue(first.rng, 0);
   return {
     lanes: Array.from({ length: COLS }, () => []),
     current: { id: 1, value: first.value },
     next: { id: 2, value: second.value },
+    best: 0,
     score: 0,
     rng: second.rng,
     nextId: 3,
@@ -164,6 +197,76 @@ function locate(lanes, id) {
 }
 
 /**
+ * Removes every block below the smallest one in play and lets the lanes slide up.
+ * @param {Block[][]} lanes Board.
+ * @param {number} floor Smallest block in play.
+ * @returns {RetireStep} What happened.
+ */
+function retire(lanes, floor) {
+  return {
+    type: 'retire',
+    floor,
+    removed: lanes.flatMap((blocks, lane) =>
+      blocks.flatMap(({ id, value }, row) => (value < floor ? [{ id, cell: { lane, row } }] : [])),
+    ),
+    lanes: lanes.map((blocks) => blocks.filter(({ value }) => value >= floor)),
+  };
+}
+
+/**
+ * Merges until nothing can, and retires small blocks whenever the largest one has grown enough.
+ * @param {Block[][]} lanes Board.
+ * @param {number} floor Smallest block in play so far.
+ * @param {number | null} active Id of the block just shot, if any.
+ * @returns {{ lanes: Block[][], steps: (MergeStep | RetireStep)[], gained: number }} Settled board, what
+ * happened and the points for it.
+ */
+function settle(lanes, floor, active) {
+  /** @type {(MergeStep | RetireStep)[]} */
+  const steps = [];
+  let gained = 0;
+  for (;;) {
+    // The block just shot or merged goes first; then whatever sliding brought together.
+    const own = active === null ? [] : groupAt(lanes, locate(lanes, active));
+    const group = own.length > 1 ? own : firstGroup(lanes);
+    if (group) {
+      const step = merge(lanes, group);
+      steps.push(step);
+      ({ lanes, id: active } = step);
+      gained += step.value;
+      continue;
+    }
+    const raised = floorOf(maxValue(lanes));
+    if (raised <= floor) return { lanes, steps, gained };
+    floor = raised;
+    const step = retire(lanes, floor);
+    steps.push(step);
+    ({ lanes } = step);
+    active = null;
+  }
+}
+
+/**
+ * Tells whether no lane accepts a block.
+ * @param {Block[][]} lanes Board.
+ * @param {number} value Value of the block to shoot.
+ * @returns {boolean} True when the game has ended.
+ */
+function isStuck(lanes, value) {
+  return !lanes.some((_, lane) => canShoot(lanes, lane, value));
+}
+
+/**
+ * Raises a waiting block to the smallest one in play.
+ * @param {Block} block Block to shoot later.
+ * @param {number} floor Smallest block in play.
+ * @returns {Block} The same block, larger if it was too small.
+ */
+function raise(block, floor) {
+  return { ...block, value: Math.max(block.value, floor) };
+}
+
+/**
  * Shoots the current block up a lane and resolves every merge it causes.
  * @param {GameState} state Game before the shot.
  * @param {number} lane Lane index.
@@ -173,33 +276,22 @@ function locate(lanes, id) {
 export function shoot(state, lane) {
   if (state.over || !canShoot(state.lanes, lane, state.current.value)) return null;
   const shot = state.current;
-  let lanes = state.lanes.map((blocks, index) => (index === lane ? [...blocks, shot] : blocks));
-  /** @type {Step[]} */
-  const steps = [{ type: 'land', id: shot.id, cell: { lane, row: state.lanes[lane].length }, lanes }];
-  let { score } = state;
-  let active = shot.id;
-  for (;;) {
-    // The block just shot or merged goes first; then whatever sliding brought together.
-    let group = groupAt(lanes, locate(lanes, active));
-    if (group.length < 2 && steps.length > 1) group = firstGroup(lanes) ?? group;
-    if (group.length < 2) break;
-    const step = merge(lanes, group);
-    steps.push(step);
-    ({ lanes, id: active } = step);
-    score += step.value;
-  }
-  const drawn = spawnValue(state.rng);
-  const current = state.next;
+  const landed = state.lanes.map((blocks, index) => (index === lane ? [...blocks, shot] : blocks));
+  const { lanes, steps, gained } = settle(landed, floorOf(state.best), shot.id);
+  const best = maxValue(lanes);
+  const drawn = spawnValue(state.rng, best);
+  const current = raise(state.next, floorOf(best));
   return {
-    steps,
+    steps: [{ type: 'land', id: shot.id, cell: { lane, row: state.lanes[lane].length }, lanes: landed }, ...steps],
     state: {
       lanes,
       current,
       next: { id: state.nextId, value: drawn.value },
-      score,
+      best,
+      score: state.score + gained,
       rng: drawn.rng,
       nextId: state.nextId + 1,
-      over: !lanes.some((_, index) => canShoot(lanes, index, current.value)),
+      over: isStuck(lanes, current.value),
     },
   };
 }
@@ -214,25 +306,55 @@ export function maxValue(lanes) {
 }
 
 /**
- * Checks data read from storage before it is played.
- * @param {unknown} data Anything.
- * @returns {data is GameState} True when it is a consistent, settled game.
+ * Checks data read from storage, apart from the largest block.
+ * @param {any} data Anything.
+ * @param {number[]} pool Values a new block can have, smallest first; no block on the board is smaller.
+ * @returns {boolean} True when it is a consistent, settled game.
  */
-export function isGameState(data) {
+function isConsistent(data, pool) {
   if (typeof data !== 'object' || data === null) return false;
-  const { lanes, current, next, score, rng, nextId, over } = /** @type {Record<string, any>} */ (data);
+  const { lanes, current, next, score, rng, nextId, over } = data;
   const isCount = (/** @type {unknown} */ n) => Number.isSafeInteger(n) && Number(n) >= 0;
   const isBlock = (/** @type {any} */ block) =>
     isCount(block?.id) &&
     block.id < nextId &&
     isCount(block.value) &&
-    block.value >= 2 &&
+    block.value >= pool[0] &&
     Number.isInteger(Math.log2(block.value));
   if (!isCount(score) || !isCount(nextId) || nextId >= MAX_ID || !isCount(rng) || rng >= 2 ** 32) return false;
   if (!Array.isArray(lanes) || lanes.length !== COLS) return false;
   if (!lanes.every((blocks) => Array.isArray(blocks) && blocks.length <= ROWS && blocks.every(isBlock))) return false;
-  if (![current, next].every((block) => isBlock(block) && SPAWN_VALUES.includes(block.value))) return false;
+  if (![current, next].every((block) => isBlock(block) && pool.includes(block.value))) return false;
   const ids = [...lanes.flat(), current, next].map((block) => block.id);
   if (new Set(ids).size !== ids.length || firstGroup(lanes)) return false;
-  return over === !lanes.some((_, index) => canShoot(lanes, index, current.value));
+  return over === isStuck(lanes, current.value);
+}
+
+/**
+ * Checks that data is a game that can be played on.
+ * @param {unknown} data Anything.
+ * @returns {data is GameState} True when it is a consistent, settled game.
+ */
+export function isGameState(data) {
+  const best = /** @type {any} */ (data)?.best;
+  // The largest block can only leave the board inside a larger one, so it is always there.
+  return isConsistent(data, spawnPool(best)) && best === maxValue(/** @type {GameState} */ (data).lanes);
+}
+
+/**
+ * Reads a game from storage. A game saved without its largest block was played before small blocks
+ * left the board: they leave now, and the merges that follow score as usual. If that frees a lane, a
+ * finished game goes on.
+ * @param {unknown} data Anything.
+ * @returns {GameState | null} Game to play, or null when the data is not one.
+ */
+export function restoreGame(data) {
+  if (isGameState(data)) return data;
+  if (/** @type {any} */ (data)?.best !== undefined || !isConsistent(data, spawnPool(0))) return null;
+  const saved = /** @type {GameState} */ (data);
+  const { lanes, gained } = settle(saved.lanes, floorOf(0), null);
+  const best = maxValue(lanes);
+  const current = raise(saved.current, floorOf(best));
+  const next = raise(saved.next, floorOf(best));
+  return { ...saved, lanes, current, next, best, score: saved.score + gained, over: isStuck(lanes, current.value) };
 }

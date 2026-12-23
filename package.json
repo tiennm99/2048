@@ -2,7 +2,7 @@
   "name": "2048",
   "version": "1.0.0",
   "private": true,
-  "description": "Shoot number blocks up five lanes and merge equal neighbours",
+  "description": "A browser collection of 2048 variants, from the original to hexagons, cubes and a five-lane shooter",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
