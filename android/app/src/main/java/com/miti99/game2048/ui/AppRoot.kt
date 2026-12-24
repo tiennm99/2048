@@ -1,0 +1,142 @@
+package com.miti99.game2048.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.miti99.game2048.GameApplication
+import com.miti99.game2048.R
+import com.miti99.game2048.data.Settings
+import com.miti99.game2048.feedback.Haptics
+import com.miti99.game2048.game.ModeId
+import com.miti99.game2048.ui.common.Feedback
+import com.miti99.game2048.ui.common.LocalFeedback
+import com.miti99.game2048.ui.common.LocalPictures
+import com.miti99.game2048.ui.common.Picture
+import com.miti99.game2048.ui.common.coveredBy
+import com.miti99.game2048.ui.common.ignoreTouchesWhile
+import com.miti99.game2048.ui.common.rememberSystemReducedMotion
+import com.miti99.game2048.ui.game.GameScreen
+import com.miti99.game2048.ui.home.HomeScreen
+import com.miti99.game2048.ui.settings.SettingsOverlay
+import com.miti99.game2048.ui.theme.LocalReducedMotion
+import kotlinx.coroutines.launch
+
+/** Counts how often all data was deleted. The games of an earlier count are never shown again. */
+class Generation : ViewModel() {
+    var count by mutableIntStateOf(0)
+}
+
+/** The two screens, home below and at most one game above it, and the settings on top of either. */
+@Composable
+fun AppRoot(app: GameApplication) {
+    val settings by app.settings.settings.collectAsStateWithLifecycle()
+    val overview by app.overview.collectAsStateWithLifecycle()
+    val generation = viewModel { Generation() }
+    val current = settings ?: Settings()
+    val reducedMotion = current.reducedMotion ?: rememberSystemReducedMotion()
+    val view = LocalView.current
+    val feedback = remember(view) { Feedback(app.sounds, Haptics(view) { app.currentSettings.vibration }) }
+
+    var openKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val open = ModeId.entries.find { it.key == openKey }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+
+    // 0 is the game in full, 1 is home; in between both are there, as during the back gesture.
+    val away = remember { Animatable(if (openKey == null) 1f else 0f) }
+    val homeInView by remember { derivedStateOf { away.value > 0f } }
+    val duration = if (reducedMotion) 0 else 220
+
+    fun openMode(mode: ModeId) {
+        openKey = mode.key
+        scope.launch { away.animateTo(0f, tween(duration)) }
+    }
+
+    fun goHome() {
+        scope.launch {
+            away.animateTo(1f, tween(duration))
+            openKey = null
+        }
+    }
+
+    /** Lets home shine through as far as the back gesture has gone. */
+    fun followBack(progress: Float?) {
+        scope.launch { if (progress == null) away.animateTo(0f, tween(duration)) else away.snapTo(progress * .5f) }
+    }
+
+    CompositionLocalProvider(
+        LocalFeedback provides feedback,
+        LocalPictures provides app.pictures,
+        LocalReducedMotion provides reducedMotion,
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            Picture(R.drawable.bg_home, Modifier.fillMaxSize(), ContentScale.Crop)
+            if (open == null || homeInView) {
+                HomeScreen(
+                    overview = overview,
+                    scroll = scroll,
+                    onOpen = ::openMode,
+                    onSettings = { showSettings = true },
+                    modifier = Modifier
+                        .graphicsLayer { alpha = away.value }
+                        .coveredBy(open != null || showSettings),
+                )
+            }
+            if (open != null) {
+                Box(
+                    // The second tap of a quick pair on a card must not play a move.
+                    Modifier.ignoreTouchesWhile { away.value > 0f }.graphicsLayer {
+                        alpha = 1 - away.value
+                        val scale = if (reducedMotion) 1f else 1 - .1f * away.value
+                        scaleX = scale
+                        scaleY = scale
+                    },
+                ) {
+                    GameScreen(
+                        id = open,
+                        games = app.games,
+                        generation = generation.count,
+                        covered = showSettings,
+                        onHome = ::goHome,
+                        onBackGesture = ::followBack,
+                        onSettings = { showSettings = true },
+                    )
+                }
+            }
+            SettingsOverlay(
+                visible = showSettings,
+                settings = current,
+                onChange = app.settings::update,
+                onWipe = {
+                    app.games.clear()
+                    app.settings.update { Settings() }
+                    generation.count += 1
+                    openKey = null
+                    showSettings = false
+                    scope.launch { away.snapTo(1f) }
+                },
+                onClose = { showSettings = false },
+            )
+        }
+    }
+}

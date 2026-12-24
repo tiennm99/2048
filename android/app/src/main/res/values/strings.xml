@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">2048</string>
+
+    <!-- Modes -->
+    <string name="mode_classic">Cổ điển 4×4</string>
+    <string name="mode_classic_tagline">Bàn 4×4 quen thuộc, gộp dần tới 2048.</string>
+    <string name="mode_large">Lớn 6×6</string>
+    <string name="mode_large_tagline">Bàn 36 ô cho ván dài hơi, mục tiêu 8192.</string>
+    <string name="mode_hex">Lục giác 19 ô</string>
+    <string name="mode_hex_tagline">Ô lục giác, vuốt được theo 6 hướng.</string>
+    <string name="mode_cube">Khối 3×3×3</string>
+    <string name="mode_cube_tagline">Ba lớp chồng lên nhau, đẩy được xuyên lớp.</string>
+    <string name="mode_rush">Một phút</string>
+    <string name="mode_rush_tagline">Ghi thật nhiều điểm trước khi hết 60 giây.</string>
+    <string name="mode_shooter">Bắn 2048</string>
+    <string name="mode_shooter_tagline">Bắn khối lên 5 làn để gộp các số giống nhau.</string>
+
+    <!-- Home -->
+    <string name="home_continue">Chơi tiếp</string>
+    <string name="home_continue_detail">%1$s · %2$s điểm</string>
+    <string name="home_playing">Đang chơi</string>
+    <string name="home_best">Kỷ lục %1$s</string>
+    <string name="home_no_best">Chưa có kỷ lục</string>
+
+    <!-- Game -->
+    <string name="back">Về màn hình chính</string>
+    <string name="rules">Cách chơi</string>
+    <string name="new_game">Ván mới</string>
+    <string name="settings">Cài đặt</string>
+    <string name="score">Điểm</string>
+    <string name="best">Kỷ lục</string>
+    <string name="goal">Mục tiêu %1$s</string>
+    <string name="goal_score">Ghi thật nhiều điểm</string>
+    <string name="clock_label">Còn lại %1$s giây</string>
+    <string name="clock_low">Còn 10 giây</string>
+    <string name="layer_front">Lớp trước</string>
+    <string name="layer_middle">Lớp giữa</string>
+    <string name="layer_back">Lớp sau</string>
+    <string name="push_front">Đẩy ra trước</string>
+    <string name="push_back">Đẩy ra sau</string>
+    <string name="next">Tiếp theo</string>
+    <string name="hint_slide">Vuốt để đẩy mọi khối về một phía</string>
+    <string name="hint_hex">Vuốt ngang hoặc vuốt chéo, đủ 6 hướng</string>
+    <string name="hint_rush">Đồng hồ bắt đầu chạy từ lượt đầu tiên</string>
+
+    <!-- Spoken descriptions -->
+    <string name="spoken_board">Bàn chơi</string>
+    <string name="spoken_row">Hàng %1$d: %2$s.</string>
+    <string name="spoken_lane">Làn %1$d: %2$s.</string>
+    <string name="spoken_empty">trống</string>
+    <string name="spoken_launcher">Đang bắn %1$s, tiếp theo %2$s.</string>
+    <string name="spoken_merged">Thành %1$s.</string>
+    <string name="spoken_added">Khối mới: %1$s.</string>
+    <string name="spoken_blocked">Không khối nào di chuyển được.</string>
+    <string name="spoken_lane_full">Làn này đã đầy.</string>
+    <string name="slide_left">Trái</string>
+    <string name="slide_right">Phải</string>
+    <string name="slide_up">Lên</string>
+    <string name="slide_down">Xuống</string>
+    <string name="slide_up_left">Chéo lên trái</string>
+    <string name="slide_up_right">Chéo lên phải</string>
+    <string name="slide_down_left">Chéo xuống trái</string>
+    <string name="slide_down_right">Chéo xuống phải</string>
+    <string name="shoot_lane">Bắn làn %1$d</string>
+
+    <!-- Results -->
+    <string name="won_title">Thắng rồi!</string>
+    <string name="won_text">Bạn đã gộp được khối %1$s. Bạn vẫn có thể chơi tiếp để ghi thêm điểm.</string>
+    <string name="over_title">Hết ván!</string>
+    <string name="over_time_title">Hết giờ!</string>
+    <string name="over_shooter_title">Hết lượt!</string>
+    <string name="over_text">Không còn hướng nào vuốt được.</string>
+    <string name="over_time_text">Đồng hồ đã chạy hết 60 giây.</string>
+    <string name="over_shooter_text">Không còn làn nào nhận khối %1$s.</string>
+    <string name="new_record">Kỷ lục mới!</string>
+    <string name="keep_playing">Chơi tiếp</string>
+    <string name="play_again">Chơi lại</string>
+    <string name="other_mode">Chế độ khác</string>
+    <string name="largest">Khối lớn nhất</string>
+
+    <!-- Confirmation -->
+    <string name="confirm_new_title">Bỏ ván đang chơi?</string>
+    <string name="confirm_new_text">Bàn chơi và %1$s điểm của ván này sẽ mất. Kỷ lục vẫn được giữ.</string>
+    <string name="confirm_new_yes">Bắt đầu ván mới</string>
+
+    <!-- Rules -->
+    <string name="rules_start">Vào chơi</string>
+    <string name="rules_slide_title">Vuốt để trượt</string>
+    <string name="rules_slide">Vuốt để đẩy mọi khối về một phía cho tới khi chạm mép hoặc chạm khối khác.</string>
+    <string name="rules_hex_title">Sáu hướng</string>
+    <string name="rules_hex">Bàn là hình lục giác mỗi cạnh 3 ô, tổng cộng 19 ô. Khối trượt theo 6 hướng: trái, phải và bốn hướng chéo.</string>
+    <string name="rules_cube_title">Ba lớp</string>
+    <string name="rules_cube">Bàn là khối lập phương 3×3×3, vẽ thành ba lớp từ trước ra sau. Trái, phải, lên, xuống đẩy khối trong từng lớp.</string>
+    <string name="rules_cube_depth_title">Đẩy xuyên lớp</string>
+    <string name="rules_cube_depth">Hai nút Đẩy ra trước và Đẩy ra sau đẩy mọi khối xuyên qua các lớp: hai ô cùng vị trí ở hai lớp liền nhau là hai ô kề nhau.</string>
+    <string name="rules_merge_title">Gộp khối</string>
+    <string name="rules_merge">Hai khối cùng số chạm nhau theo hướng vuốt sẽ gộp thành một khối gấp đôi, cặp ở gần mép đích gộp trước. Khối vừa gộp không gộp thêm trong lượt đó.</string>
+    <string name="rules_new_title">Khối mới</string>
+    <string name="rules_new" formatted="false">Sau mỗi lượt có khối di chuyển hoặc gộp, một khối mới hiện ở ô trống ngẫu nhiên, mang số 2 (90%) hoặc 4 (10%).</string>
+    <string name="rules_new_cube" formatted="false">Sau mỗi lượt có khối di chuyển hoặc gộp, một khối mới hiện ở ô trống ngẫu nhiên, và 40% số lượt có thêm khối thứ hai. Mỗi khối mang số 2 (80%) hoặc 4 (20%).</string>
+    <string name="rules_goal_title">Mục tiêu</string>
+    <string name="rules_goal">Mỗi lần gộp được cộng điểm bằng số trên khối mới. Gộp được khối %1$s là thắng, sau đó bạn vẫn có thể chơi tiếp. Hết ván khi không còn hướng nào vuốt được.</string>
+    <string name="rules_rush_title">60 giây</string>
+    <string name="rules_rush">Đồng hồ bắt đầu chạy từ lượt đầu tiên, nên bạn có thể xem bàn trước khi chơi. Mỗi lần gộp được cộng điểm bằng số trên khối mới. Hết ván khi hết giờ hoặc khi không còn hướng nào vuốt được.</string>
+    <string name="rules_shoot_title">Bắn khối</string>
+    <string name="rules_shoot">Chạm một làn để bắn, hoặc giữ và kéo để ngắm rồi thả. Kéo ra ngoài bàn để bỏ.</string>
+    <string name="rules_shoot_merge_title">Gộp nhóm</string>
+    <string name="rules_shoot_merge">Khối cùng số nằm sát nhau sẽ gộp lại, trừ khi nằm chéo. Trúng 1 khối cùng số thì ×2, 2 khối thì ×4, 3 khối thì ×8.</string>
+    <string name="rules_shoot_full_title">Làn đầy</string>
+    <string name="rules_shoot_full">Làn đủ 7 khối chỉ nhận khối cùng số với khối dưới cùng. Khi không làn nào nhận được khối đang bắn thì hết ván.</string>
+    <string name="rules_shoot_chain_title">Liên hoàn</string>
+    <string name="rules_shoot_chain">Gộp xong các khối trượt lên, lại chạm khối cùng số thì gộp tiếp. Mỗi lần gộp được cộng điểm bằng số trên khối mới.</string>
+    <string name="rules_shoot_goal">Tạo được khối %1$s trở lên là thắng, sau đó bạn vẫn có thể chơi tiếp để ghi thêm điểm.</string>
+    <string name="rules_shoot_small_title">Khối nhỏ rời bàn</string>
+    <string name="rules_shoot_small">Tạo được 2048 thì mọi khối 2 rời bàn, 4096 thì đến khối 4, cứ thế tiếp.</string>
+
+    <!-- Settings -->
+    <string name="settings_sound">Âm thanh</string>
+    <string name="settings_vibration">Rung</string>
+    <string name="settings_motion">Giảm chuyển động</string>
+    <string name="settings_motion_system">Theo máy</string>
+    <string name="settings_motion_on">Bật</string>
+    <string name="settings_motion_off">Tắt</string>
+    <string name="settings_wipe">Xoá mọi dữ liệu</string>
+    <string name="settings_wipe_title">Xoá mọi dữ liệu?</string>
+    <string name="settings_wipe_text">Mọi ván đang chơi, kỷ lục và cài đặt sẽ mất. Không thể lấy lại.</string>
+    <string name="settings_wipe_yes">Xoá hết</string>
+    <string name="settings_wipe_no">Giữ lại</string>
+    <string name="settings_close">Xong</string>
+    <string name="settings_about">Giới thiệu</string>
+    <string name="settings_version">Phiên bản %1$s</string>
+    <string name="settings_original">Dựa trên trò chơi 2048 của Gabriele Cirulli.</string>
+    <string name="settings_font">Phông chữ Baloo 2, giấy phép SIL OFL 1.1.</string>
+    <string name="settings_font_licence">Xem giấy phép phông chữ</string>
+    <string name="credit_before" translatable="false">Made by</string>
+    <string name="credit_name" translatable="false">miti99</string>
+    <string name="credit_after" translatable="false">with ❤️</string>
+</resources>

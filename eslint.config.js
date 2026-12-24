@@ -6,7 +6,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import svelteConfig from './svelte.config.js';
 
 export default defineConfig([
-  globalIgnores(['dist/', 'node_modules/', 'test-results/', 'playwright-report/', 'coverage/', '.tmp/']),
+  globalIgnores(['dist/', 'node_modules/', 'test-results/', 'playwright-report/', 'coverage/', '.tmp/', 'android/']),
   js.configs.recommended,
   ...svelte.configs.recommended,
   jsdoc({ config: 'flat/recommended-typescript-flavor' }),

@@ -1,0 +1,455 @@
+package com.miti99.game2048.ui.game
+
+import android.os.SystemClock
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.miti99.game2048.R
+import com.miti99.game2048.data.GamesRepository
+import com.miti99.game2048.feedback.Sound
+import com.miti99.game2048.feedback.mergeSound
+import com.miti99.game2048.game.Action
+import com.miti99.game2048.game.Direction
+import com.miti99.game2048.game.GameMode
+import com.miti99.game2048.game.ModeId
+import com.miti99.game2048.game.Modes
+import com.miti99.game2048.play.GameUi
+import com.miti99.game2048.play.GameViewModel
+import com.miti99.game2048.play.Outcome
+import com.miti99.game2048.play.groupDigits
+import com.miti99.game2048.ui.common.IconButton
+import com.miti99.game2048.ui.common.LocalFeedback
+import com.miti99.game2048.ui.common.TextButton
+import com.miti99.game2048.ui.common.Tones
+import com.miti99.game2048.ui.common.coveredBy
+import com.miti99.game2048.ui.label
+import com.miti99.game2048.ui.rules.RulesOverlay
+import com.miti99.game2048.ui.texts
+import com.miti99.game2048.ui.theme.LocalReducedMotion
+import com.miti99.game2048.ui.theme.Palette
+import com.miti99.game2048.ui.theme.Type
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+
+/** Larger text than this would push the board aside; the texts in the dialogs scroll and have no such limit. */
+private const val LARGEST_FONT_SCALE = 1.3f
+private val LARGEST_TILE = 150.dp
+
+/** The system gives an app at most this much of each edge back from its own gestures. */
+private val EXCLUSION = 200.dp
+
+/** The rest between the last movement on the board and a dialog about it. */
+private const val OUTCOME_PAUSE_MILLIS = 420L
+
+/**
+ * One mode being played.
+ *
+ * @param generation Grows when all data is deleted, which calls for new state.
+ * @param covered Whether something else lies on top of the screen.
+ * @param onBackGesture Follows a back gesture from 0 to 1; null when it is called off.
+ */
+@Composable
+fun GameScreen(
+    id: ModeId,
+    games: GamesRepository,
+    generation: Int,
+    covered: Boolean,
+    onHome: () -> Unit,
+    onBackGesture: (Float?) -> Unit,
+    onSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val mode = Modes.of(id)
+    val model = viewModel<GameViewModel>(
+        key = "${id.key}/$generation",
+        factory = viewModelFactory { initializer { GameViewModel(mode, games, SystemClock::elapsedRealtime) } },
+    )
+    val ui by model.ui.collectAsStateWithLifecycle()
+    val feedback = LocalFeedback.current
+    val quick = LocalReducedMotion.current
+
+    val coveredNow by rememberUpdatedState(covered)
+    var showRules by rememberSaveable { mutableStateOf(false) }
+    var askNew by rememberSaveable { mutableStateOf(false) }
+    var showOutcome by rememberSaveable { mutableStateOf(false) }
+
+    val animator = remember(model) {
+        BoardAnimator(mode.layout) { gains, chain ->
+            val largest = gains.maxOfOrNull { it.points }
+            if (largest == null) {
+                feedback.sounds.play(Sound.SPAWN)
+            } else {
+                feedback.sounds.play(mergeSound(largest, chain))
+                feedback.haptics.merge(largest)
+            }
+        }
+    }
+    animator.reducedMotion = quick
+    LaunchedEffect(animator) { animator.run() }
+
+    // The board that the animator has been given; a turn must not start from another one.
+    val shownEpoch = remember(animator) { intArrayOf(0) }
+    fun showBoard(now: GameUi) {
+        if (!now.ready || shownEpoch[0] == now.epoch) return
+        shownEpoch[0] = now.epoch
+        animator.show(now.tiles, now.status, now.fresh)
+    }
+    LaunchedEffect(animator, ui.epoch) { showBoard(model.ui.value) }
+
+    LaunchedEffect(animator, ui.outcome) {
+        if (ui.outcome == null) showOutcome = false
+        // It may still be open after the screen was turned.
+        if (ui.outcome == null || showOutcome) return@LaunchedEffect
+        snapshotFlow { animator.settled }.first { it }
+        delay(OUTCOME_PAUSE_MILLIS)
+        // The settings may have been opened meanwhile.
+        snapshotFlow { coveredNow }.first { !it }
+        showOutcome = true
+        val over = ui.outcome as? Outcome.Over
+        if (over == null || over.record) {
+            feedback.sounds.play(Sound.WIN)
+            feedback.haptics.win()
+        } else {
+            feedback.sounds.play(Sound.OVER)
+        }
+    }
+
+    val rules = showRules || (ui.ready && ui.rulesUnseen)
+    val dialog = rules || askNew || (showOutcome && ui.outcome != null)
+    var resumed by remember { mutableStateOf(false) }
+    var resumes by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        resumed = true
+        resumes += 1
+        onPauseOrDispose {
+            resumed = false
+            model.setAttended(false)
+        }
+    }
+    val attended = resumed && !covered && !dialog
+    // Counted, because a pause can be too short for the screen to be composed in between.
+    LaunchedEffect(model, attended, resumes) { model.setAttended(attended) }
+
+    fun act(action: Action) {
+        if (!ui.ready || dialog || covered) return
+        showBoard(model.ui.value)
+        val turn = model.play(action)
+        if (turn == null) {
+            animator.nudge((action as? Action.Slide)?.direction)
+            feedback.haptics.refuse()
+            return
+        }
+        feedback.sounds.play(if (action is Action.Shoot) Sound.SHOOT else Sound.SLIDE)
+        animator.play(turn.frames, model.ui.value.status, (action as? Action.Shoot)?.lane)
+    }
+
+    fun home() {
+        model.leave()
+        onHome()
+    }
+
+    // The dialogs below come later and so take the back gesture first.
+    PredictiveBackHandler(enabled = !covered) { progress ->
+        try {
+            progress.collect { onBackGesture(it.progress) }
+        } catch (cancelled: CancellationException) {
+            onBackGesture(null)
+            throw cancelled
+        }
+        home()
+    }
+
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, LARGEST_FONT_SCALE))) {
+        GameLayout(
+            mode = mode,
+            ui = ui,
+            animator = animator,
+            header = {
+                Header(id, mode, onBack = ::home, onRules = { showRules = true }, onSettings = onSettings)
+            },
+            clock = mode.clockMillis?.let {
+                {
+                    val total = remember(mode) { mode.status(mode.newGame(0)).timeLeftMillis ?: 1 }
+                    ClockBar(model.timeLeft.collectAsStateWithLifecycle(), total, attended && ui.inProgress)
+                }
+            },
+            onNew = { if (ui.inProgress) askNew = true else model.newGame() },
+            onAction = ::act,
+            onAim = { lane -> animator.aim(lane.takeUnless { ui.over }, lane in ui.openLanes) },
+            modifier = modifier.coveredBy(dialog || covered),
+        )
+    }
+
+    // Under the settings they would take the back gesture away from them, unseen.
+    RulesOverlay(id, rules && !covered, first = ui.rulesUnseen) {
+        showRules = false
+        model.markRulesSeen()
+    }
+    ConfirmNewGame(
+        visible = askNew && !covered,
+        score = ui.score,
+        onKeep = { askNew = false },
+        onNew = {
+            askNew = false
+            model.newGame()
+        },
+    )
+    OutcomeOverlay(
+        outcome = ui.outcome.takeIf { showOutcome && !rules && !askNew && !covered },
+        id = id,
+        goal = mode.goal,
+        ui = ui,
+        onDismiss = model::dismissOutcome,
+        onNew = model::newGame,
+        onHome = ::home,
+    )
+}
+
+@Composable
+private fun GameLayout(
+    mode: GameMode,
+    ui: GameUi,
+    animator: BoardAnimator,
+    header: @Composable () -> Unit,
+    clock: (@Composable () -> Unit)?,
+    onNew: () -> Unit,
+    onAction: (Action) -> Unit,
+    onAim: (Int?) -> Unit,
+    modifier: Modifier,
+) {
+    val swipes = Modifier.swipes(mode.directions) { onAction(Action.Slide(it)) }
+    BoxWithConstraints(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        if (maxWidth > maxHeight) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxSize().then(swipes).padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Board(mode, ui, animator, onAction, onAim, Modifier.weight(1f).fillMaxHeight())
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                    modifier = Modifier.width((this@BoxWithConstraints.maxWidth * .42f).coerceIn(272.dp, 360.dp)).fillMaxHeight(),
+                ) {
+                    header()
+                    Scores(ui, onNew)
+                    clock?.invoke()
+                    Controls(mode, ui, onAction)
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                header()
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth().then(swipes).padding(top = 10.dp),
+                ) {
+                    Scores(ui, onNew)
+                    clock?.invoke()
+                    Board(mode, ui, animator, onAction, onAim, Modifier.weight(1f).fillMaxWidth())
+                    Controls(mode, ui, onAction)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Header(id: ModeId, mode: GameMode, onBack: () -> Unit, onRules: () -> Unit, onSettings: () -> Unit) {
+    val goal = mode.goal
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(R.drawable.ic_back, stringResource(R.string.back), onBack)
+        Column(Modifier.weight(1f)) {
+            FittedText(stringResource(id.texts.name), Type.Title, Modifier.semantics { heading() })
+            FittedText(
+                if (goal != null) stringResource(R.string.goal, goal.toString()) else stringResource(R.string.goal_score),
+                Type.Small.copy(color = Palette.Muted),
+            )
+        }
+        IconButton(R.drawable.ic_help, stringResource(R.string.rules), onRules)
+        IconButton(R.drawable.ic_settings, stringResource(R.string.settings), onSettings)
+    }
+}
+
+@Composable
+private fun Scores(ui: GameUi, onNew: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        ScorePanel(stringResource(R.string.score), ui.score, Modifier.weight(1f).testTag("score"), move = ui.move)
+        ScorePanel(stringResource(R.string.best), ui.best, Modifier.weight(1f), color = Palette.Gold)
+        ui.status.next?.let { NextPanel(it, Modifier.weight(.8f)) }
+        IconButton(R.drawable.ic_new_game, stringResource(R.string.new_game), onNew, tone = Tones.Violet)
+    }
+}
+
+/** What a mode needs below its board; the shooter leaves the room to its lanes. */
+@Composable
+private fun Controls(mode: GameMode, ui: GameUi, onAction: (Action) -> Unit) {
+    when {
+        Direction.FRONT in mode.directions -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TextButton(
+                stringResource(Direction.FRONT.label),
+                { onAction(Action.Slide(Direction.FRONT)) },
+                Modifier.weight(1f).testTag("front"),
+                Tones.Violet,
+                icon = R.drawable.ic_layer_front,
+                oneLine = true,
+            )
+            TextButton(
+                stringResource(Direction.BACK.label),
+                { onAction(Action.Slide(Direction.BACK)) },
+                Modifier.weight(1f).testTag("back"),
+                Tones.Violet,
+                icon = R.drawable.ic_layer_back,
+                oneLine = true,
+            )
+        }
+        mode.directions.isNotEmpty() -> Hint(
+            text = stringResource(
+                when (mode.id) {
+                    ModeId.HEX -> R.string.hint_hex
+                    ModeId.RUSH -> R.string.hint_rush
+                    else -> R.string.hint_slide
+                },
+            ),
+            visible = ui.ready && !ui.started,
+            modifier = Modifier.heightIn(min = 40.dp),
+        )
+    }
+}
+
+@Composable
+private fun Board(
+    mode: GameMode,
+    ui: GameUi,
+    animator: BoardAnimator,
+    onAction: (Action) -> Unit,
+    onAim: (Int?) -> Unit,
+    modifier: Modifier,
+) {
+    val density = LocalDensity.current
+    val board = describeBoard(mode, ui)
+    val news = describeMove(mode, ui)
+    val actions = if (mode.directions.isEmpty()) {
+        List(mode.layout.launchCells.size) { stringResource(R.string.shoot_lane, it + 1) to Action.Shoot(it) }
+    } else {
+        mode.directions.map { stringResource(it.label) to Action.Slide(it) }
+    }
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val roomX = constraints.maxWidth.toFloat()
+        val roomY = constraints.maxHeight.toFloat()
+        val geometry = remember(mode, roomX, roomY, density.density) {
+            boardGeometry(mode.layout, roomX, roomY, with(density) { LARGEST_TILE.toPx() })
+        }
+        // Lies around the board, so that the outer lanes also take touches beside it.
+        if (mode.directions.isEmpty()) {
+            Box(Modifier.fillMaxSize().lanes(geometry, mode.layout.launchCells.size, onAim) { onAction(Action.Shoot(it)) })
+        }
+        BoardView(
+            mode.layout,
+            geometry,
+            animator,
+            Modifier
+                .testTag("board")
+                .systemGestureExclusion { area ->
+                    // The middle of the board, where slides begin; the edges further up and down still go back.
+                    val height = minOf(area.size.height.toFloat(), with(density) { EXCLUSION.toPx() })
+                    val top = (area.size.height - height) / 2
+                    val margin = with(density) { 16.dp.toPx() }
+                    Rect(-margin, top, area.size.width + margin, top + height)
+                }
+                .semantics {
+                    contentDescription = board
+                    customActions = actions.map { (name, action) ->
+                        CustomAccessibilityAction(name) {
+                            onAction(action)
+                            true
+                        }
+                    }
+                },
+        )
+        Box(
+            Modifier.size(1.dp).semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = announcement(news, ui.move.id)
+            },
+        )
+    }
+}
+
+@Composable
+private fun describeBoard(mode: GameMode, ui: GameUi): String {
+    val parts = mutableListOf(stringResource(R.string.spoken_board) + ".")
+    val empty = stringResource(R.string.spoken_empty)
+    if (mode.directions.isEmpty()) {
+        boardLanes(mode.layout, ui.tiles).forEachIndexed { index, lane ->
+            parts += stringResource(R.string.spoken_lane, index + 1, lane.joinToString().ifEmpty { empty })
+        }
+        parts += stringResource(R.string.spoken_launcher, ui.status.current.toString(), ui.status.next.toString())
+    } else {
+        val layers = listOf(R.string.layer_front, R.string.layer_middle, R.string.layer_back)
+        val boards = boardRows(mode.layout, ui.tiles)
+        boards.forEachIndexed { board, rows ->
+            if (boards.size > 1) parts += stringResource(layers[board]) + "."
+            rows.forEachIndexed { index, row ->
+                parts += stringResource(R.string.spoken_row, index + 1, row.joinToString { if (it == 0L) empty else it.toString() })
+            }
+        }
+    }
+    return parts.joinToString(" ")
+}
+
+/** The last move in a few words. The score is left out: it can be read any time and would be said too often. */
+@Composable
+private fun describeMove(mode: GameMode, ui: GameUi): String {
+    val move = ui.move
+    if (move.refused) return stringResource(if (mode.directions.isEmpty()) R.string.spoken_lane_full else R.string.spoken_blocked)
+    val parts = mutableListOf<String>()
+    if (move.merged.isNotEmpty()) parts += stringResource(R.string.spoken_merged, move.merged.joinToString())
+    if (move.added.isNotEmpty()) parts += stringResource(R.string.spoken_added, move.added.joinToString())
+    return parts.joinToString(" ")
+}

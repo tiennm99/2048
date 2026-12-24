@@ -24,10 +24,21 @@ npm run test:e2e   # once before: npx playwright install chromium
 npm run build
 ```
 
+## Android app
+
+`android/` holds a native app (Kotlin, Jetpack Compose) with six of the modes: classic 4×4, 6×6, 19 hexagons, the 3×3×3
+cube, one minute, and the five-lane shooter. It follows the rules of the web version and works offline.
+
+```sh
+cd android
+./gradlew :app:assembleDebug   # needs JDK 21 and the Android SDK (ANDROID_HOME or local.properties)
+```
+
 ## Docs
 
 - [Modes](docs/modes.md): every mode, where its rules come from, credits, and what is left out.
 - [Shooter rules](docs/rules.md): the full rules of the five-lane shooter.
+- [Android app](android/README.md): layout, checks, art and sounds.
 
 The game is built with Svelte and Vite. The rules in `src/game/` (shooter) and `src/modes/` (everything else) have no UI
 code; `src/modes/contract.js` describes what a mode must provide.
