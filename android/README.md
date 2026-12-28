@@ -22,8 +22,7 @@ Android 8 (API 26) and newer.
 ./gradlew :app:assembleRelease   # shrunk and unsigned
 ```
 
-[docs/android-release.md](../docs/android-release.md) explains signing and releases. The id on Google Play is
-`com.miti99.twopoweleven`; the code keeps the namespace `com.miti99.game2048`.
+[docs/android-release.md](../docs/android-release.md) explains signing and releases.
 
 ## Checks
 

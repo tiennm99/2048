@@ -8,7 +8,7 @@ kotlin {
 }
 
 android {
-    namespace = "com.miti99.game2048"
+    namespace = "com.miti99.twopoweleven"
     compileSdk = 37
 
     defaultConfig {
