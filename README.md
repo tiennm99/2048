@@ -39,6 +39,7 @@ cd android
 - [Modes](docs/modes.md): every mode, where its rules come from, credits, and what is left out.
 - [Shooter rules](docs/rules.md): the full rules of the five-lane shooter.
 - [Android app](android/README.md): layout, checks, art and sounds.
+- [Android releases](docs/android-release.md): workflows, signing and Google Play. The store page is in [store/](store/README.md).
 
 The game is built with Svelte and Vite. The rules in `src/game/` (shooter) and `src/modes/` (everything else) have no UI
 code; `src/modes/contract.js` describes what a mode must provide.

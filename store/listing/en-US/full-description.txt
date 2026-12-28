@@ -1,0 +1,23 @@
+Swipe to push the blocks. Two blocks with the same number merge into one: 2 becomes 4, 4 becomes 8, all the way to 2048.
+
+The app's interface is in Vietnamese only. The numbers and the swipes need no translation, but the menus and guides are in Vietnamese.
+
+SIX MODES
+- Classic 4×4: the board you know, with 2048 as the goal.
+- Large 6×6: 36 cells for a long game, with 8192 as the goal.
+- 19 hexagons: six-sided blocks that slide in 6 directions.
+- 3×3×3 cube: three layers, and blocks can be pushed through them.
+- One minute: score as much as you can in 60 seconds.
+- 2048 shooter: shoot blocks into five lanes to merge equal numbers.
+
+EASY TO PICK UP
+- Every mode saves its own game and best score. Leave at any time and carry on later.
+- Keep playing for points after reaching the goal.
+- Works in landscape and on tablets.
+- Sound, vibration and motion can be turned off.
+- Labels for screen readers.
+
+NO ADS, NO CONNECTION NEEDED
+The app does not ask for Internet access. No ads, no purchases, no account, no data collection.
+
+Based on the open-source game 2048 by Gabriele Cirulli. This app is made independently by miti99 and is open source at github.com/tiennm99/2048.

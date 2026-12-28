@@ -34,6 +34,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -59,22 +61,33 @@ import kotlinx.coroutines.withContext
 private val ROW = RoundedCornerShape(18.dp)
 private const val AUTHOR = "https://miti99.com"
 private const val FONT_LICENCE = "Baloo2-OFL.txt"
+private val PRIVACY = listOf(
+    R.string.privacy_summary_title to R.string.privacy_summary,
+    R.string.privacy_stored_title to R.string.privacy_stored,
+    R.string.privacy_backup_title to R.string.privacy_backup,
+    R.string.privacy_permissions_title to R.string.privacy_permissions,
+    R.string.privacy_links_title to R.string.privacy_links,
+    R.string.privacy_delete_title to R.string.privacy_delete,
+    R.string.privacy_children_title to R.string.privacy_children,
+    R.string.privacy_contact_title to R.string.privacy_contact,
+)
 
 @Composable
 fun SettingsOverlay(visible: Boolean, settings: Settings, onChange: ((Settings) -> Settings) -> Unit, onWipe: () -> Unit, onClose: () -> Unit) {
     var askWipe by rememberSaveable { mutableStateOf(false) }
     var showLicence by rememberSaveable { mutableStateOf(false) }
+    var showPrivacy by rememberSaveable { mutableStateOf(false) }
     Overlay(
         visible = visible,
         title = stringResource(R.string.settings),
         onDismiss = onClose,
-        modifier = Modifier.coveredBy(askWipe || showLicence),
+        modifier = Modifier.coveredBy(askWipe || showLicence || showPrivacy),
         actions = { TextButton(stringResource(R.string.settings_close), onClose, Modifier.fillMaxWidth(), Tones.Gold) },
     ) {
         Toggle(stringResource(R.string.settings_sound), settings.sound) { on -> onChange { it.copy(sound = on) } }
         Toggle(stringResource(R.string.settings_vibration), settings.vibration) { on -> onChange { it.copy(vibration = on) } }
         MotionChoice(settings.reducedMotion) { choice -> onChange { it.copy(reducedMotion = choice) } }
-        About(onLicence = { showLicence = true })
+        About(onLicence = { showLicence = true }, onPrivacy = { showPrivacy = true })
         TextButton(stringResource(R.string.settings_wipe), { askWipe = true }, Modifier.fillMaxWidth(), Tones.Careful)
     }
     Overlay(
@@ -108,6 +121,22 @@ fun SettingsOverlay(visible: Boolean, settings: Settings, onChange: ((Settings) 
             value = withContext(Dispatchers.IO) { assets.open(FONT_LICENCE).bufferedReader().use { it.readText() } }
         }
         BasicText(text, style = Type.Small.copy(color = Palette.Muted))
+    }
+    Overlay(
+        visible = visible && showPrivacy,
+        title = stringResource(R.string.privacy_title),
+        onDismiss = { showPrivacy = false },
+        actions = {
+            TextButton(stringResource(R.string.settings_close), { showPrivacy = false }, Modifier.fillMaxWidth(), Tones.Gold)
+        },
+    ) {
+        BasicText(stringResource(R.string.privacy_meta), style = Type.Small.copy(color = Palette.Muted), modifier = Modifier.fillMaxWidth())
+        PRIVACY.forEach { (title, text) ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                BasicText(stringResource(title), style = Type.Label, modifier = Modifier.semantics { heading() })
+                BasicText(stringResource(text), style = Type.Small.copy(color = Palette.Muted))
+            }
+        }
     }
 }
 
@@ -180,7 +209,7 @@ private fun MotionChoice(chosen: Boolean?, onChange: (Boolean?) -> Unit) {
 }
 
 @Composable
-private fun About(onLicence: () -> Unit) {
+private fun About(onLicence: () -> Unit, onPrivacy: () -> Unit) {
     val context = LocalContext.current
     val links = LocalUriHandler.current
     val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
@@ -195,6 +224,7 @@ private fun About(onLicence: () -> Unit) {
         BasicText(stringResource(R.string.settings_original), style = small)
         BasicText(stringResource(R.string.settings_font), style = small)
         TextButton(stringResource(R.string.settings_font_licence), onLicence)
+        TextButton(stringResource(R.string.privacy_title), onPrivacy)
         val before = stringResource(R.string.credit_before)
         val name = stringResource(R.string.credit_name)
         val after = stringResource(R.string.credit_after)

@@ -1,0 +1,22 @@
+Vuốt để đẩy các khối, hai khối cùng số chạm nhau thì gộp làm một. 2 thành 4, 4 thành 8, cứ thế cho tới 2048. Luật đơn giản, nhưng dừng tay thì khó.
+
+SÁU CHẾ ĐỘ
+- Cổ điển 4×4: bàn chơi quen thuộc, mục tiêu 2048.
+- Lớn 6×6: 36 ô cho ván dài hơi, mục tiêu 8192.
+- Lục giác 19 ô: khối sáu cạnh, vuốt được theo 6 hướng.
+- Khối 3×3×3: ba lớp chồng lên nhau, đẩy được cả xuyên lớp.
+- Một phút: ghi thật nhiều điểm trước khi hết 60 giây.
+- Bắn 2048: bắn khối lên 5 làn để gộp các số giống nhau.
+
+CHƠI THOẢI MÁI
+- Mỗi chế độ tự lưu ván đang chơi và kỷ lục riêng. Thoát ra lúc nào cũng được, mở lại là chơi tiếp.
+- Đạt mục tiêu rồi vẫn chơi tiếp được để ghi thêm điểm.
+- Mỗi chế độ có phần hướng dẫn ngắn.
+- Chơi được cả khi xoay ngang và trên máy tính bảng.
+- Tắt được âm thanh, rung và bớt chuyển động.
+- Có nhãn đọc cho trình đọc màn hình.
+
+KHÔNG QUẢNG CÁO, KHÔNG CẦN MẠNG
+Ứng dụng không xin quyền truy cập Internet. Không quảng cáo, không mua hàng, không tài khoản, không thu thập dữ liệu.
+
+Dựa trên trò chơi 2048 mã nguồn mở của Gabriele Cirulli. Ứng dụng này do miti99 làm độc lập, mã nguồn mở tại github.com/tiennm99/2048.

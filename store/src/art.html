@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<title>Store graphics. #feature: 1024x500, #1 to #7: 1080x1920</title>
+<style>
+@font-face{font-family:Baloo;src:url(../../android/app/src/main/res/font/baloo2.ttf);font-weight:400 800}
+body{margin:0;position:relative;overflow:hidden;background:#17132e url(../../android/app/src/main/res/drawable-nodpi/bg_home.webp) center/cover;font-family:Baloo;color:#fff}
+.feature{width:1024px;height:500px}
+.feature .logo{position:absolute;left:56px;top:96px;width:500px}
+.feature p{position:absolute;left:64px;top:326px;margin:0;font:700 38px/1.2 Baloo;width:500px;text-align:center;color:#ffc54a}
+.board{position:absolute;left:640px;top:-36px;transform:rotate(-8deg);display:grid;grid-template-columns:repeat(4,140px);gap:8px;padding:18px;border-radius:36px;background:#2b2452;box-shadow:0 12px 0 #14102b}
+.board div{width:140px;height:140px;position:relative}
+.board img{width:100%;height:100%;display:block}
+.board b{position:absolute;inset:0;text-align:center;font-weight:800;line-height:122px}
+.phone{width:1080px;height:1920px}
+.phone h1{position:absolute;inset:70px 0 auto;height:230px;margin:0;display:flex;align-items:center;justify-content:center;text-align:center;font:800 84px/1.2 Baloo}
+em{font-style:normal;color:#ffc54a}
+.phone .shot{position:absolute;left:150px;top:340px;width:756px;height:1680px;border:12px solid #3a3170;border-radius:64px;overflow:hidden;box-shadow:0 0 0 3px #14102b,0 24px 80px #0b0819}
+.phone .shot img{display:block;width:756px;margin-top:-52px} /* hides the status bar */
+</style>
+<body>
+<script>
+const res = "../../android/app/src/main/res/drawable-nodpi/";
+const shots = [
+  ["01-home", "Sáu chế độ,<br><em>một trò 2048</em>"],
+  ["02-classic", "Vuốt và gộp<br><em>tới 2048</em>"],
+  ["03-shooter", "<em>Bắn khối</em><br>vào 5 làn"],
+  ["04-hex", "Lục giác,<br><em>vuốt 6 hướng</em>"],
+  ["05-cube", "<em>Ba lớp</em>,<br>đẩy xuyên qua nhau"],
+  ["06-rush", "<em>60 giây</em>,<br>ghi thật nhiều điểm"],
+  ["07-large", "Bàn 6×6,<br><em>mục tiêu 8192</em>"],
+];
+const id = location.hash.slice(1) || "feature";
+document.body.className = id === "feature" ? id : "phone";
+if (id === "feature") {
+  const values = [2, 16, 4, 64, 8, 2048, 256, 4, 1024, 128, 32, 2, 4, 512, 16, 8];
+  const dark = [2, 4, 8, 128, 1024, 2048];
+  const size = { 1: 78, 2: 70, 3: 56, 4: 45 };
+  document.body.innerHTML = `<img class="logo" src="${res}logo.webp" alt=""><p>Sáu chế độ chơi</p><div class="board">${values.map((v) =>
+    `<div><img src="${res}tile_sq_${String(Math.log2(v)).padStart(2, "0")}.webp" alt=""><b style="font-size:${size[String(v).length]}px;color:${dark.includes(v) ? "#3a1d2e" : "#fff"}">${v}</b></div>`).join("")}</div>`;
+} else {
+  const [name, caption] = shots[id - 1];
+  document.body.innerHTML = `<h1><div>${caption}</div></h1><div class="shot"><img src="screens/${name}.webp" alt=""></div>`;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+Bản đầu tiên của 2048 trên Android:
+- Sáu chế độ: Cổ điển 4×4, Lớn 6×6, Lục giác 19 ô, Khối 3×3×3, Một phút và Bắn 2048.
+- Tự lưu ván đang chơi và kỷ lục.
+- Không quảng cáo, chơi không cần mạng.

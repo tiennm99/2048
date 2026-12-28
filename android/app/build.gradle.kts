@@ -12,7 +12,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.miti99.game2048"
+        applicationId = "com.miti99.twopoweleven"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -30,11 +30,29 @@ android {
         localeFilters += listOf("vi")
     }
 
+    signingConfigs {
+        // The keystore and its passwords come from the environment, so they never land in the repo.
+        create("release") {
+            val keystorePath = System.getenv("GAME_KEYSTORE_PATH")
+            if (keystorePath != null) {
+                storeFile = file(keystorePath)
+                storeType = "pkcs12"
+                storePassword = System.getenv("GAME_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("GAME_KEY_ALIAS")
+                keyPassword = System.getenv("GAME_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // Unsigned without the environment, so anyone can still build it.
+            if (System.getenv("GAME_KEYSTORE_PATH") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
