@@ -36,7 +36,7 @@ if (id === "feature") {
   const values = [2, 16, 4, 64, 8, 2048, 256, 4, 1024, 128, 32, 2, 4, 512, 16, 8];
   const dark = [2, 4, 8, 128, 1024, 2048];
   const size = { 1: 78, 2: 70, 3: 56, 4: 45 };
-  document.body.innerHTML = `<img class="logo" src="${res}logo.webp" alt=""><p>Sáu chế độ chơi</p><div class="board">${values.map((v) =>
+  document.body.innerHTML = `<img class="logo" src="${res}logo.webp" alt=""><p>Đa vũ trụ nhân đôi</p><div class="board">${values.map((v) =>
     `<div><img src="${res}tile_sq_${String(Math.log2(v)).padStart(2, "0")}.webp" alt=""><b style="font-size:${size[String(v).length]}px;color:${dark.includes(v) ? "#3a1d2e" : "#fff"}">${v}</b></div>`).join("")}</div>`;
 } else {
   const [name, caption] = shots[id - 1];

@@ -73,5 +73,5 @@ three, 0.32 for four, 0.26 for five, 0.215 for six. The app keeps numbers within
 Tiles reach to 2 px from the edge of the picture; the gap between neighbours is up to the board. The hexagons fit a
 grid of 1 by 2/sqrt(3): their rounded corners stay a little inside, while the sides run parallel to the neighbours.
 
-The app icon and the splash icon show the gold block; its reach from the middle stays inside the circle that launchers
+The app icon and the splash icon show 2 to the power of 11 on a bright yellow block, over violet in the icon; its reach from the middle stays inside the circle that launchers
 keep (132 px of 432) and inside the central two thirds of the splash picture.

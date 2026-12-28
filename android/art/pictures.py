@@ -261,10 +261,12 @@ def leaning_camera(ortho, target=(0, 0, .2), lean=26, turn=0):
 
 def logo():
     cutout(2000, 840)
-    looks = (("2", "#E5283F", -1.56, -.03, 6), ("0", "#FF8412", -.52, .07, -5), ("4", "#8B3DE0", .52, -.05, 4), ("8", "#1583E6", 1.56, .05, -6))
-    for text, colour, x, y, turn in looks:
+    # Every colour keeps 3 to 1 against the night behind it, and every sign 4 to 1 against its block.
+    looks = (("2", "#E8112D", "#FFFFFF", -1.56, -.03, 6), ("^", "#FFD000", "#3A0C28", -.52, .07, -5),
+             ("1", "#0B9A41", "#FFFFFF", .52, -.05, 4), ("1", "#0A66F0", "#FFFFFF", 1.56, .05, -6))
+    for text, colour, ink, x, y, turn in looks:
         holder = block(1, (x, y, 0), (0, 0, turn), scale=1.0, height=.44, radius=.23, label="", material=kit.candy(colour))
-        digits(text, .64, "#FFFFFF", (0, -.02, .47), holder, depth=.09)
+        digits(text, .36 if text == "^" else .64, ink, (0, -.02, .47), holder, depth=.09)
     leaning_camera(4.36, (0, -.02, .2), lean=27)
 
 
@@ -272,11 +274,12 @@ HERO_TURN = 8
 
 
 def hero(scale=1.0):
-    """The block of the launcher icon: 2048 in two rows on gold."""
-    holder = block(11, (0, 0, 0), (0, 0, HERO_TURN), scale=scale, height=.42, radius=.25, label="")
-    kit.ring([(x * .97, y * .97) for x, y in SQUARE], .25, .125, .419, .012, material=kit.gleam_material()).parent = holder
-    for text, y in (("20", .155), ("48", -.18)):
-        digits(text, .315, "#3A0C28", (0, y, .435), holder, depth=.07)
+    """The block of the launcher icon: 2 to the power of 11 on bright yellow."""
+    holder = block(11, (0, 0, 0), (0, 0, HERO_TURN), scale=scale, height=.42, radius=.25, label="",
+                   material=kit.candy("#FFD400", roughness=.28))
+    kit.ring([(x * .97, y * .97) for x, y in SQUARE], .25, .125, .419, .012, material=kit.candy("#FFF3B0")).parent = holder
+    for text, tall, x, y in (("2", .44, -.13, -.085), ("11", .27, .165, .12)):
+        digits(text, tall, "#2B0620", (x, y, .435), holder, depth=.07)
 
 
 def ic_launcher_foreground():
@@ -292,17 +295,17 @@ def splash_icon():
 
 
 def ic_launcher_background():
-    """A quiet field of violet blocks for the gold one to lie on."""
+    """A field of violet blocks for the yellow one to lie on."""
     kit.reset(864, 864, 128)
-    kit.world(top="#CFC4FF", side="#7C64DC", low="#1E1450", strength=.4)
-    softbox((-3.0, 6.0, 6.0), (0, 0, 0), 5.0, 480, "#E9E0FF", size_y=2.0)
-    softbox((-1.0, 1.5, 4.5), (0, 0, 0), 1.6, 130, "#F2ECFF", gloss=False)
-    violet = kit.candy("#4A3199", roughness=.4)
+    kit.world(top="#FFFFFF", side="#B9A8FF", low="#1E1450", strength=.5)
+    softbox((-3.0, 6.0, 6.0), (0, 0, 0), 5.0, 480, "#FFFFFF", size_y=2.0)
+    softbox((-1.0, 1.5, 4.5), (0, 0, 0), 1.6, 130, "#FFFFFF", gloss=False)
+    violet = kit.candy("#6A1BE0", roughness=.4)
     for x in range(-3, 4):
         for y in range(-3, 4):
             block(1, (x, y, 0), height=.4, label="", material=violet, gap=.05)
     bpy.ops.mesh.primitive_plane_add(size=50, location=(0, 0, .02))
-    bpy.context.object.data.materials.append(principled("ground", "#38247E", Roughness=.8))
+    bpy.context.object.data.materials.append(principled("ground", "#3A0A96", Roughness=.8))
     leaning_camera(3.4, (0, 0, .3), lean=24, turn=0)
 
 

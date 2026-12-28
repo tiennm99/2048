@@ -54,10 +54,10 @@ def monochrome(size, font):
     draw = ImageDraw.Draw(mask)
     half, middle = side * zoom / 2, big / 2
     draw.rounded_rectangle((middle - half, middle - half, middle + half, middle + half), 46 * zoom, fill=255)
-    face = ImageFont.truetype(str(font), 104 * zoom)
-    for text, y in (("20", -38), ("48", 38)):
+    for text, tall, x, y in (("2", 147, -24, 16), ("11", 90, 31, -23)):
+        face = ImageFont.truetype(str(font), tall * zoom)
         x0, y0, x1, y1 = draw.textbbox((0, 0), text, font=face)
-        draw.text((middle - (x0 + x1) / 2, middle + y * zoom - (y0 + y1) / 2), text, font=face, fill=0)
+        draw.text((middle + x * zoom - (x0 + x1) / 2, middle + y * zoom - (y0 + y1) / 2), text, font=face, fill=0)
     white = Image.new("RGBA", mask.size, "#FFFFFF")
     white.putalpha(mask.rotate(8, Image.BICUBIC))
     return white.resize(size, Image.LANCZOS)

@@ -69,6 +69,7 @@ fun HomeScreen(overview: Overview?, scroll: ScrollState, onOpen: (ModeId) -> Uni
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             Box(Modifier.fillMaxWidth()) {
+                val name = stringResource(R.string.logo)
                 Picture(
                     R.drawable.logo,
                     Modifier
@@ -76,7 +77,7 @@ fun HomeScreen(overview: Overview?, scroll: ScrollState, onOpen: (ModeId) -> Uni
                         .padding(top = 12.dp, start = 54.dp, end = 54.dp)
                         .widthIn(max = 300.dp)
                         .aspectRatio(1000f / 420)
-                        .semantics { contentDescription = "2048" },
+                        .semantics { contentDescription = name },
                 )
                 IconButton(R.drawable.ic_settings, stringResource(R.string.settings), onSettings, Modifier.align(Alignment.TopEnd))
             }

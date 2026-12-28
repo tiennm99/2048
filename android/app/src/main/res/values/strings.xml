@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">2048</string>
+    <string name="app_name" translatable="false">2^11</string>
+    <string name="logo">2 mũ 11: Đa vũ trụ nhân đôi</string>
 
     <!-- Modes -->
     <string name="mode_classic">Cổ điển 4×4</string>

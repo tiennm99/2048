@@ -1,4 +1,4 @@
-Vuốt để đẩy các khối, hai khối cùng số chạm nhau thì gộp làm một. 2 thành 4, 4 thành 8, cứ thế cho tới 2048. Luật đơn giản, nhưng dừng tay thì khó.
+Vuốt để đẩy các khối, hai khối cùng số chạm nhau thì gộp làm một. 2 thành 4, 4 thành 8, cứ thế cho tới 2048, tức 2^11. Luật đơn giản, nhưng dừng tay thì khó.
 
 SÁU CHẾ ĐỘ
 - Cổ điển 4×4: bàn chơi quen thuộc, mục tiêu 2048.

@@ -3,7 +3,7 @@
     <!-- The privacy policy shown in the app. It must stay true of the code (saved data, backup, permissions, links)
          and say the same as public/privacy.html, the copy that Google Play links to. -->
     <string name="privacy_title">Quyền riêng tư</string>
-    <string name="privacy_meta">Ứng dụng Android 2048 (com.miti99.twopoweleven)\nNhà phát triển: miti99\nCó hiệu lực từ 28/12/2026</string>
+    <string name="privacy_meta">Ứng dụng Android 2^11: Đa vũ trụ nhân đôi (com.miti99.twopoweleven)\nNhà phát triển: miti99\nCó hiệu lực từ 28/12/2026</string>
     <string name="privacy_summary_title">Tóm tắt</string>
     <string name="privacy_summary">Ứng dụng không thu thập, không gửi đi và không chia sẻ dữ liệu cá nhân. Nhà phát triển không nhận được dữ liệu nào từ ứng dụng.</string>
     <string name="privacy_stored_title">Dữ liệu lưu trên máy</string>

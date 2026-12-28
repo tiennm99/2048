@@ -1,7 +1,8 @@
-# 2048 for Android
+# 2^11: Đa vũ trụ nhân đôi
 
-A native app in Kotlin and Jetpack Compose with six modes of the web version. The interface is in Vietnamese. It works
-offline, asks for no network permission, and keeps games and records on the device.
+The Android app of 2048, named "2^11: The Doubling Multiverse" in English: a native app in Kotlin and Jetpack Compose with
+six modes of the web version. The interface is in Vietnamese. It works offline, asks for no network permission, and keeps
+games and records on the device.
 
 | Mode | Id, shared with the web version | Goal |
 | --- | --- | --- |

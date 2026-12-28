@@ -26,7 +26,7 @@ npm run build
 
 ## Android app
 
-`android/` holds a native app (Kotlin, Jetpack Compose) with six of the modes: classic 4×4, 6×6, 19 hexagons, the 3×3×3
+`android/` holds 2^11: Đa vũ trụ nhân đôi, a native app (Kotlin, Jetpack Compose) with six of the modes: classic 4×4, 6×6, 19 hexagons, the 3×3×3
 cube, one minute, and the five-lane shooter. It follows the rules of the web version and works offline.
 
 ```sh

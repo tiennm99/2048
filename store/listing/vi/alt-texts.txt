@@ -1,4 +1,4 @@
-feature-graphic: Bốn khối 2, 0, 4, 8 nhiều màu trên nền tím, cạnh các khối số của trò chơi
+feature-graphic: Logo 2^11 bằng bốn khối nhiều màu trên nền tím, cạnh các khối số của trò chơi
 01-home: Màn hình chính với sáu chế độ chơi và nút Chơi tiếp
 02-classic: Bàn 4×4 với các khối số từ 2 đến 1024
 03-shooter: Bàn 5 làn, khối số 8 đang chờ bắn lên
