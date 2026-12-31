@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: write
+  # Lets the job prove to Google Cloud which repo and tag it runs for.
+  id-token: write
 
 concurrency:
   group: android-release-${{ github.ref }}
@@ -109,31 +111,33 @@ jobs:
             android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/bundle/release/*.aab
 
-      # Auto-publish to Google Play (gated on the service-account secret).
-      # Skips silently if PLAY_SERVICE_ACCOUNT_JSON is not configured, so
-      # tagging a release before Play setup still produces a GH Release.
+      # Auto-publish to Google Play (gated on the identity provider variable).
+      # Skips if PLAY_IDENTITY_PROVIDER is not configured, so tagging a
+      # release before Play setup still produces a GH Release.
       # Uploads to "alpha", the closed-testing track. Internal testing is a
       # separate track and does not count toward the 12-tester requirement
       # for production access, so releases have to land here to reach the
       # testers. An unknown track name fails the step with the list of
       # valid tracks rather than publishing somewhere unintended.
-      - name: Check Play Store config
-        id: play
-        env:
-          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-        run: |
-          if [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::PLAY_SERVICE_ACCOUNT_JSON not set; skipping Play Store upload."
-          fi
+      - name: Tell that the Play Store upload is skipped
+        if: vars.PLAY_IDENTITY_PROVIDER == ''
+        run: echo "::notice::PLAY_IDENTITY_PROVIDER not set; skipping Play Store upload."
+
+      # Trades the identity of this run for short-lived access, so no key of
+      # the service account is stored anywhere.
+      - name: Sign in to Google Cloud
+        id: google
+        if: vars.PLAY_IDENTITY_PROVIDER != ''
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.PLAY_IDENTITY_PROVIDER }}
+          service_account: github-play-publisher@mitigames.iam.gserviceaccount.com
 
       - name: Upload to Google Play (closed testing track)
-        if: steps.play.outputs.configured == 'true'
+        if: vars.PLAY_IDENTITY_PROVIDER != ''
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          serviceAccountJson: ${{ steps.google.outputs.credentials_file_path }}
           packageName: com.miti99.twopoweleven
           releaseFiles: android/app/build/outputs/bundle/release/*.aab
           tracks: alpha

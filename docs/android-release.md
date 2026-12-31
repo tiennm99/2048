@@ -24,7 +24,11 @@ are in [`store/`](../store).
 | Secret | What |
 | --- | --- |
 | `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` | The upload key, a PKCS12 keystore. The release fails without them |
-| `PLAY_SERVICE_ACCOUNT_JSON` | Key of a Google Cloud service account. Without it the upload to Google Play is skipped and the GitHub Release is still made |
+
+The upload to Google Play needs no secret: Workload Identity Federation lets a tag of this repo act as a Google Cloud
+service account for a short while. The repo variable `PLAY_IDENTITY_PROVIDER` names the provider,
+`projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>`. Without it the upload is skipped
+and the GitHub Release is still made.
 
 ## First time on Google Play
 
@@ -34,7 +38,10 @@ are in [`store/`](../store).
 3. Under **Users and permissions**, give the service account access to this app only, with **View app information** and
    **Release apps to testing tracks**. Its Cloud project needs the Google Play Android Developer API, and the account
    needs no Cloud role.
-4. Set `PLAY_SERVICE_ACCOUNT_JSON`. From then on a tag reaches the testers by itself.
+4. In that project, create a workload identity pool with an OIDC provider for `https://token.actions.githubusercontent.com`
+   that accepts only tags of your own repos, and give this repo the role **Workload Identity User** on the service account.
+   [google-github-actions/auth](https://github.com/google-github-actions/auth#indirect-wif) shows the commands.
+5. Set the repo variable `PLAY_IDENTITY_PROVIDER`. From then on a tag reaches the testers by itself.
 
 To sign a build on your own machine, set `GAME_KEYSTORE_PATH`, `GAME_KEYSTORE_PASSWORD`, `GAME_KEY_ALIAS` and
 `GAME_KEY_PASSWORD`, then run `./gradlew :app:bundleRelease`. Without them the release build is unsigned.
