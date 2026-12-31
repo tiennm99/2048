@@ -1,0 +1,62 @@
+# Checks the Google Play listing in store/ and, on main, sends what changed to
+# Google Play. See store/README.md.
+
+name: store / listing
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'store/graphics/**'
+      - 'store/listing/**'
+      - 'store/screenshots/**'
+      - 'scripts/play-store.js'
+      - '.github/workflows/store-listing.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-listing-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node scripts/play-store.js check
+
+  publish:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PLAY_IDENTITY_PROVIDER != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Lets the job prove to Google Cloud which repo and branch it runs for.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Sign in to Google Cloud
+        id: google
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.PLAY_IDENTITY_PROVIDER }}
+          service_account: github-play-publisher@mitigames.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 600s
+          create_credentials_file: false
+      - name: Send the listing to Google Play
+        run: node scripts/play-store.js publish
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}

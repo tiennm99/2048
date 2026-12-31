@@ -55,6 +55,10 @@ jobs:
             exit 1
           fi
 
+      # Before the build, so that a text Play would refuse fails early.
+      - name: Write the release notes for Google Play
+        run: node scripts/play-store.js notes "$RUNNER_TEMP/whatsnew"
+
       - uses: ./.github/actions/setup-android
 
       # android.yml does not run on tags, so this is the only gate before signing.
@@ -142,5 +146,6 @@ jobs:
           releaseFiles: android/app/build/outputs/bundle/release/*.aab
           tracks: alpha
           status: completed
+          whatsNewDirectory: ${{ runner.temp }}/whatsnew
           # versionCode is bumped manually in android/app/build.gradle.kts
           # before tagging; the guard step above catches a forgotten bump.
