@@ -10,13 +10,9 @@ once it is released.
 - **Statistics and achievements.** Games played and won and the largest tile of every mode, and 12 achievements. Games begun
   before the version that adds them are not counted.
 - **Daily challenge and streak.** The date gives the mode and the game, the same for everyone. A 512 completes the day.
+- **More boards.** 3×3, 5×5, 8×8 and 37 hexagons.
 
 ## Next
-
-4. **More boards.** 3×3, 5×5, 8×8 and a larger hexagon. `SlideMode` already takes any board; each one needs its texts,
-   picture and golden game.
-
-## Later
 
 5. **Share a result as a picture**, through the share sheet of the system.
 6. **Challenge a friend with a code.** The code holds the mode, the seed and the score to beat. It cannot prove a score,

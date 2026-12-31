@@ -39,7 +39,7 @@ import { modeById } from '../src/modes/index.js';
  * @property {number} [limit] Most actions.
  */
 
-const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_-';
 const TICK = 't';
 const FOLDER = new URL('../android/game/src/test/resources/golden/', import.meta.url);
 
@@ -215,10 +215,18 @@ function shooterWith(seed, lanes, [current, next]) {
 }
 
 const CLASSIC = slideRules('classic-4x4');
+const SMALL = slideRules('size-3x3');
+const MEDIUM = slideRules('size-5x5');
 const LARGE = slideRules('size-6x6');
+const HUGE = slideRules('size-8x8');
 const HEX = slideRules('hex-19');
+const HEX_LARGE = slideRules('hex-37');
 const CUBE = slideRules('cube-27');
 const RUSH = slideRules('time-rush');
+
+/** @type {(count: number, free: number) => number[]} Values that hardly merge, with the last `free` cells left empty. */
+const crowded = (count, free) =>
+  Array.from({ length: count - free }, (_, index) => 2 ** (3 + ((index * 5) % 11)));
 
 /** @type {(state: State) => boolean} */
 const isWon = (state) => state.won;
@@ -241,6 +249,28 @@ const GAMES = {
       },
     ],
   },
+  'size-3x3': {
+    rules: SMALL,
+    plans: [
+      { name: 'random', seed: 1, luck: 1 },
+      { name: 'mixed', seed: 2, luck: 0.3 },
+      { name: 'win and play on', seed: 1, depth: 5, until: isWon },
+    ],
+  },
+  'size-5x5': {
+    rules: MEDIUM,
+    plans: [
+      { name: 'random', seed: 1, luck: 1, limit: 300 },
+      { name: 'mixed', seed: 2, luck: 0.4, limit: 200 },
+      {
+        name: 'win and play on',
+        seed: 3,
+        start: stateWith(MEDIUM, 3, [2048, 1024, 512, 256, 128, 4, 8, 16, 32, 64]),
+        depth: 2,
+        until: isWon,
+      },
+    ],
+  },
   'size-6x6': {
     rules: LARGE,
     plans: [
@@ -255,12 +285,41 @@ const GAMES = {
       },
     ],
   },
+  'size-8x8': {
+    rules: HUGE,
+    plans: [
+      { name: 'random', seed: 1, luck: 1, limit: 250 },
+      {
+        name: 'win and play on',
+        seed: 2,
+        start: stateWith(HUGE, 2, [8192, 4096, 2048, 1024, 512, 256, 128, 64, 2, 2, 4, 8, 16, 32]),
+        depth: 2,
+        until: isWon,
+        limit: 150,
+      },
+      { name: 'crowded to the end', seed: 3, start: stateWith(HUGE, 3, crowded(64, 14)), luck: 1 },
+    ],
+  },
   'hex-19': {
     rules: HEX,
     plans: [
       { name: 'random', seed: 1, luck: 1, limit: 300 },
       { name: 'mixed', seed: 2, luck: 0.4, limit: 300 },
       { name: 'win and play on', seed: 3, depth: 2, until: isWon },
+    ],
+  },
+  'hex-37': {
+    rules: HEX_LARGE,
+    plans: [
+      { name: 'random', seed: 1, luck: 1, limit: 250 },
+      { name: 'mixed', seed: 2, luck: 0.4, limit: 150 },
+      {
+        name: 'win and play on',
+        seed: 3,
+        start: stateWith(HEX_LARGE, 3, [4096, 2048, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 4]),
+        depth: 2,
+        until: isWon,
+      },
     ],
   },
   'cube-27': {

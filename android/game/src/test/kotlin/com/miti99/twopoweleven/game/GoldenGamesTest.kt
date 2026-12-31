@@ -8,15 +8,23 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-private const val DIGITS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+private const val DIGITS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_-"
 
 /** Replays games recorded from the web version; `scripts/golden-games.js` writes them and explains the format. */
 class GoldenGamesTest {
     @Test fun classic() { replay(ModeId.CLASSIC) }
 
+    @Test fun small() { replay(ModeId.SMALL) }
+
+    @Test fun medium() { replay(ModeId.MEDIUM) }
+
     @Test fun large() { replay(ModeId.LARGE) }
 
+    @Test fun huge() { replay(ModeId.HUGE) }
+
     @Test fun hex() { replay(ModeId.HEX) }
+
+    @Test fun largeHex() { replay(ModeId.HEX_LARGE) }
 
     @Test fun cube() { replay(ModeId.CUBE) }
 

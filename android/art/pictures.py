@@ -61,6 +61,25 @@ def mode_classic():
     block(11, (.5, -.5, .42), (7, -4, -4), scale=1.12).parent = board
 
 
+def mode_small():
+    stage("#7DFF9A", 6.7, drop=.035)
+    board = group((0, 0, .34), (0, 0, 15))
+    tray(3, 3, board)
+    fill(grid(3, 3), [2, 7, 5, 1, 0, 4, 3, 0, 1], board)
+    block(8, (0, 0, .42), (7, -4, -5), scale=1.12).parent = board
+
+
+def mode_medium():
+    stage("#FFC24A", 9.6, drop=.03)
+    board = group((0, 0, .34), (0, 0, 12))
+    tray(5, 5, board)
+    fill(grid(5, 5), [12, 10, 8, 5, 2,
+                      9, 7, 4, 3, 1,
+                      6, 0, 2, 0, 3,
+                      3, 1, 0, 1, 0,
+                      2, 0, 4, 0, 1], board)
+
+
 def mode_large():
     stage("#38C9FF", 11.3, drop=.025)
     board = group((0, 0, .34), (0, 0, -14))
@@ -73,18 +92,49 @@ def mode_large():
                       2, 0, 1, 3, 0, 1], board)
 
 
+def mode_huge():
+    stage("#7C8CFF", 14.6, drop=.02)
+    board = group((0, 0, .34), (0, 0, -11))
+    tray(8, 8, board)
+    fill(grid(8, 8), [14, 12, 10, 8, 6, 5, 3, 1,
+                      13, 11, 9, 7, 5, 3, 2, 0,
+                      10, 8, 6, 4, 3, 1, 0, 2,
+                      7, 5, 0, 2, 1, 0, 3, 1,
+                      4, 3, 1, 0, 2, 4, 0, 0,
+                      2, 0, 3, 1, 0, 1, 2, 0,
+                      1, 2, 0, 0, 1, 0, 0, 1,
+                      0, 1, 0, 2, 0, 3, 1, 0], board)
+
+
 def mode_hex():
     stage("#FF5FA8", 8.7, drop=.03)
-    board = group((0, 0, .30), (0, 0, 8))
+    honeycomb(3, 8, [7, 1, 3, 2, 10, 5, 1, 4, 8, 0, 6, 2, 1, 3, 11, 9, 2, 0, 4])
+
+
+def mode_hex_large():
+    stage("#3DFFD0", 11.9, drop=.025)
+    honeycomb(4, -9, [1, 3, 0, 2,
+                      2, 5, 1, 4, 1,
+                      0, 7, 8, 3, 0, 2,
+                      3, 6, 13, 10, 5, 1, 3,
+                      1, 9, 11, 2, 4, 0,
+                      2, 4, 1, 7, 2,
+                      0, 1, 3, 1])
+
+
+def honeycomb(side, turn, steps):
+    """A hexagon with `side` cells along each edge, filled row by row."""
+    board = group((0, 0, .30), (0, 0, turn))
     size = math.sqrt(3) / 2
-    cells = [(c - (n - 1) / 2, (2 - r) * size) for r, n in enumerate((3, 4, 5, 4, 3)) for c in range(n)]
+    counts = [2 * side - 1 - abs(r - side + 1) for r in range(2 * side - 1)]
+    cells = [(c - (n - 1) / 2, (side - 1 - r) * size) for r, n in enumerate(counts) for c in range(n)]
     six = kit.hexagon()
     # The tray is a large hexagon with a flat side on top.
-    outer = [(2.86 * math.cos(math.radians(a)), 2.86 * math.sin(math.radians(a))) for a in range(0, 360, 60)]
+    reach = side - .14
+    outer = [(reach * math.cos(math.radians(a)), reach * math.sin(math.radians(a))) for a in range(0, 360, 60)]
     slab = solid("tray", outer, .5, kit.block_profile(.30, bevel=.09, foot=.06, lip=0),
                  material=kit.candy("#5544AE", roughness=.4))
     slab.parent, slab.location.z = board, -.30
-    steps = [7, 1, 3, 2, 10, 5, 1, 4, 8, 0, 6, 2, 1, 3, 11, 9, 2, 0, 4]
     for (x, y), step in zip(cells, steps):
         hole(six, .13, x, y, board)
         if step:

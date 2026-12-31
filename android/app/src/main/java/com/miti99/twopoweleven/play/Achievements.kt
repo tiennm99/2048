@@ -5,7 +5,10 @@ import com.miti99.twopoweleven.game.ModeId
 
 const val RUSH_SCORE = 1_000L
 
-/** What reaching the goal of a mode earns; a mode without a goal is left out. */
+/**
+ * What reaching the goal of a mode earns. Together they earn [Achievement.ALL_WINS], whose text names these modes: a mode
+ * added here would take it out of reach of players who are close to it.
+ */
 private val WINS = mapOf(
     ModeId.CLASSIC to Achievement.WIN_CLASSIC,
     ModeId.LARGE to Achievement.WIN_LARGE,

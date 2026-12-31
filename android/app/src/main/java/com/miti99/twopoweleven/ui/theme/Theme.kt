@@ -34,10 +34,14 @@ object Palette {
 val ModeId.accent: Color
     get() = when (this) {
         ModeId.CLASSIC -> Color(0xFFFF9436)
+        ModeId.SMALL -> Color(0xFF7FD957)
+        ModeId.MEDIUM -> Color(0xFFFFD23D)
         ModeId.LARGE -> Color(0xFF39A9F5)
-        ModeId.HEX -> Color(0xFF4FE0CC)
-        ModeId.CUBE -> Color(0xFFB87BF2)
+        ModeId.HUGE -> Color(0xFF7C8CFF)
         ModeId.RUSH -> Color(0xFFFF6B5E)
+        ModeId.HEX -> Color(0xFF4FE0CC)
+        ModeId.HEX_LARGE -> Color(0xFF2FBF8F)
+        ModeId.CUBE -> Color(0xFFB87BF2)
         ModeId.SHOOTER -> Color(0xFFF27DB4)
     }
 

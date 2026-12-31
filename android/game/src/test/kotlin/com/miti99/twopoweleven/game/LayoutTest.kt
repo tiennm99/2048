@@ -33,8 +33,8 @@ class LayoutTest {
         val counts = ModeId.entries.associateWith { Modes.of(it).layout.cells.size }
         assertEquals(
             mapOf(
-                ModeId.CLASSIC to 16, ModeId.LARGE to 36, ModeId.HEX to 19,
-                ModeId.CUBE to 27, ModeId.RUSH to 16, ModeId.SHOOTER to 35,
+                ModeId.CLASSIC to 16, ModeId.SMALL to 9, ModeId.MEDIUM to 25, ModeId.LARGE to 36, ModeId.HUGE to 64,
+                ModeId.RUSH to 16, ModeId.HEX to 19, ModeId.HEX_LARGE to 37, ModeId.CUBE to 27, ModeId.SHOOTER to 35,
             ),
             counts,
         )

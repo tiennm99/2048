@@ -68,7 +68,8 @@ The app draws them raised, with a lit upper edge, a darker lower side and a soft
 The centre of the top face lies **0.067 of the picture's height above the centre of the picture**, for squares and hexagons
 alike. The even part of the face is about 0.77 wide and 0.70 high on a square, in parts of the picture, and 0.77 wide at
 the middle of a hexagon. Text sizes that fit, in parts of the tile's width: 0.56 for one digit, 0.50 for two, 0.40 for
-three, 0.32 for four, 0.26 for five, 0.215 for six. The app keeps numbers within 0.66 of the width.
+three, 0.32 for four, 0.26 for five, 0.215 for six. The app keeps numbers within 0.66 of the width, and lets them
+grow to 0.76 on tiles so small that four digits would be narrower than 32 dp.
 
 Tiles reach to 2 px from the edge of the picture; the gap between neighbours is up to the board. The hexagons fit a
 grid of 1 by 2/sqrt(3): their rounded corners stay a little inside, while the sides run parallel to the neighbours.

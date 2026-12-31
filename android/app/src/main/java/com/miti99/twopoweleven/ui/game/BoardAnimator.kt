@@ -478,8 +478,8 @@ class BoardAnimator(layout: BoardLayout, private val onLand: (gains: List<Gain>,
     }
 
     private companion object {
-        /** More gains than this at once push out the oldest. */
-        const val GAINS = 24
+        /** As many as one slide can make on the largest board. More at once push out the oldest. */
+        const val GAINS = 32
 
         fun millis(value: Float): Long = (value * 1_000_000).toLong()
 

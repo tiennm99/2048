@@ -23,7 +23,8 @@ RAW = WORK / "raw"
 
 TILES = {f"tile_{shape}_{step:02d}": size for shape, size in (("sq", (256, 256)), ("hex", (256, 296))) for step in range(1, 18)}
 SOCKETS = {"cell_sq": (256, 256), "cell_hex": (256, 296)}
-CARDS = {f"mode_{mode}": (720, 540) for mode in ("classic", "large", "hex", "cube", "rush", "shooter")}
+CARDS = {f"mode_{mode}": (720, 540) for mode in (
+    "classic", "small", "medium", "large", "huge", "rush", "hex", "hex_large", "cube", "shooter")}
 CUTOUTS = {"logo": (1000, 420), "trophy": (512, 512), "game_over": (512, 512), "splash_icon": (512, 512),
            "ic_launcher_foreground": (432, 432), "ic_launcher_monochrome": (432, 432)}
 OPAQUE = {**CARDS, "bg_home": (1080, 2400), "ic_launcher_background": (432, 432)}

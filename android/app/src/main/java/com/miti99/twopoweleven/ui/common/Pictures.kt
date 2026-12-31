@@ -93,6 +93,10 @@ class Pictures(private val resources: Resources) {
 /** The middle of the top face lies this much of the height above the middle of the picture. */
 private const val FACE_LIFT = 0.067f
 
+/** The part of a tile's width that a number may take, and the most of it: the even part of the face ends there. */
+private const val NUMBER_ROOM = 0.66f
+private const val LARGEST_NUMBER_ROOM = 0.76f
+
 /** Colours of a raised number: the upper and lower end of its face, its lit upper edge and its lower side. */
 private class Ink(val top: Int, val bottom: Int, val edge: Int, val side: Int)
 
@@ -108,8 +112,10 @@ private val DARK_INK_STEPS = setOf(1, 2, 3, 7, 10, 11, 13, 15)
  * appears; after that drawing it is a single copy.
  *
  * @param width Width of a tile in pixels.
+ * @param readable Width in pixels that long numbers get even on a small tile, as far as its face reaches.
  */
-class TileSet(private val art: TileArt, val width: Int, font: Typeface) {
+class TileSet(private val art: TileArt, val width: Int, font: Typeface, readable: Float) {
+    private val room = readable.coerceIn(width * NUMBER_ROOM, width * LARGEST_NUMBER_ROOM)
     val height: Int = (width.toFloat() * art.socket.height / art.socket.width).roundToInt()
     val socket: Bitmap = scaled(art.socket)
 
@@ -131,7 +137,6 @@ class TileSet(private val art: TileArt, val width: Int, font: Typeface) {
         val tile = scaled(art.blocks[look - 1])
         val text = tileText(value)
         ink.textSize = width * 0.52f
-        val room = width * 0.66f
         val length = ink.measureText(text)
         if (length > room) ink.textSize *= room / length
         // Digits have no descenders: their middle is half their own height above the baseline.

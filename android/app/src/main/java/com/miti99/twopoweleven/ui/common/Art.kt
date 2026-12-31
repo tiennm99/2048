@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
 import com.miti99.twopoweleven.R
 import com.miti99.twopoweleven.game.CellShape
@@ -50,15 +51,19 @@ fun Picture(@DrawableRes id: Int, modifier: Modifier = Modifier, contentScale: C
     }
 }
 
+/** Width at which four digits are still easy to read. */
+private val READABLE = 32.dp
+
 /** Tiles of one shape and size; null while their pictures are being decoded. */
 @Composable
 fun rememberTiles(shape: CellShape, width: Int): TileSet? {
     val pictures = LocalPictures.current
     val context = LocalContext.current
+    val readable = with(LocalDensity.current) { READABLE.toPx() }
     val art by produceState<TileArt?>(null, shape) { value = pictures.tiles(shape) }
-    return remember(art, width) {
+    return remember(art, width, readable) {
         val font = ResourcesCompat.getFont(context, R.font.baloo2)
-        art?.let { if (width > 0 && font != null) TileSet(it, width, font) else null }
+        art?.let { if (width > 0 && font != null) TileSet(it, width, font, readable) else null }
     }
 }
 

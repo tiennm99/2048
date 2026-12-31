@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,12 +43,14 @@ import com.miti99.twopoweleven.data.Overview
 import com.miti99.twopoweleven.data.Progress
 import com.miti99.twopoweleven.game.ModeId
 import com.miti99.twopoweleven.play.groupDigits
+import com.miti99.twopoweleven.ui.ModeGroup
 import com.miti99.twopoweleven.ui.common.BlockSurface
 import com.miti99.twopoweleven.ui.common.Icon
 import com.miti99.twopoweleven.ui.common.IconButton
 import com.miti99.twopoweleven.ui.common.Picture
 import com.miti99.twopoweleven.ui.common.Tone
 import com.miti99.twopoweleven.ui.common.Tones
+import com.miti99.twopoweleven.ui.group
 import com.miti99.twopoweleven.ui.texts
 import com.miti99.twopoweleven.ui.theme.Palette
 import com.miti99.twopoweleven.ui.theme.Type
@@ -96,10 +99,18 @@ fun HomeScreen(
                 ContinueButton(last, overview.modes.getValue(last), onClick = { onOpen(last) })
             }
             DailyCard(today, overview?.daily, onDaily)
-            ModeId.entries.chunked(columns).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(GAP), modifier = Modifier.height(IntrinsicSize.Max)) {
-                    row.forEach { mode ->
-                        ModeCard(mode, overview?.modes?.get(mode), { onOpen(mode) }, Modifier.weight(1f).fillMaxHeight())
+            ModeGroup.entries.forEach { group ->
+                BasicText(
+                    stringResource(group.title),
+                    style = Type.Title,
+                    modifier = Modifier.padding(start = 4.dp, top = 6.dp).semantics { heading() },
+                )
+                ModeId.entries.filter { it.group == group }.chunked(columns).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(GAP), modifier = Modifier.height(IntrinsicSize.Max)) {
+                        row.forEach { mode ->
+                            ModeCard(mode, overview?.modes?.get(mode), { onOpen(mode) }, Modifier.weight(1f).fillMaxHeight())
+                        }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }

@@ -1,7 +1,7 @@
 # 2^11: Đa vũ trụ nhân đôi
 
 The Android app of 2048, named "2^11: The Doubling Multiverse" in English: a native app in Kotlin and Jetpack Compose with
-six modes of the web version. The interface is in Vietnamese. It works offline, asks for no network permission, and keeps
+ten modes of the web version. The interface is in Vietnamese. It works offline, asks for no network permission, and keeps
 games, records, statistics, achievements and the days of the daily challenge on the device. Up to 5 moves can be taken
 back, except in the mode with a clock and in the daily challenge; a game in which that was done sets no record and earns
 no achievement from then on.
@@ -13,10 +13,14 @@ has its own saved game and no undo, and sets no record of its mode.
 | Mode | Id, shared with the web version | Goal |
 | --- | --- | --- |
 | Cổ điển 4×4 | `classic-4x4` | 2048 |
+| Nhỏ 3×3 | `size-3x3` | 256 |
+| Rộng 5×5 | `size-5x5` | 4096 |
 | Lớn 6×6 | `size-6x6` | 8192 |
-| Lục giác 19 ô | `hex-19` | 2048 |
-| Khối 3×3×3 | `cube-27` | 2048 |
+| Khổng lồ 8×8 | `size-8x8` | 16384 |
 | Một phút | `time-rush` | the most points in 60 seconds |
+| Lục giác 19 ô | `hex-19` | 2048 |
+| Lục giác 37 ô | `hex-37` | 8192, with three new tiles after every move |
+| Khối 3×3×3 | `cube-27` | 2048 |
 | Bắn 2048 | `shooter` | 2048, by shooting blocks into five lanes |
 
 ## Build

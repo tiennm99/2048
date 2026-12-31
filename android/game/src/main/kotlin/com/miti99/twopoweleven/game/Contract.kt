@@ -8,13 +8,20 @@ package com.miti99.twopoweleven.game
  * the web version in `src/`; the golden games in the tests prove that both play alike.
  */
 
-/** The modes of the app. [key] is the id of the same mode on the web, and the key of its saved game. */
+/**
+ * The modes of the app, in the order in which they are listed. [key] is the id of the same mode on the web, and the
+ * key of its saved game.
+ */
 enum class ModeId(val key: String) {
     CLASSIC("classic-4x4"),
+    SMALL("size-3x3"),
+    MEDIUM("size-5x5"),
     LARGE("size-6x6"),
-    HEX("hex-19"),
-    CUBE("cube-27"),
+    HUGE("size-8x8"),
     RUSH("time-rush"),
+    HEX("hex-19"),
+    HEX_LARGE("hex-37"),
+    CUBE("cube-27"),
     SHOOTER("shooter"),
 }
 

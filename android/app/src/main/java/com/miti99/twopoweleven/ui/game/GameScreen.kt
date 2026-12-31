@@ -455,7 +455,7 @@ private fun Controls(mode: GameMode, ui: GameUi, onAction: (Action) -> Unit) {
         mode.directions.isNotEmpty() -> Hint(
             text = stringResource(
                 when (mode.id) {
-                    ModeId.HEX -> R.string.hint_hex
+                    ModeId.HEX, ModeId.HEX_LARGE -> R.string.hint_hex
                     ModeId.RUSH -> R.string.hint_rush
                     else -> R.string.hint_slide
                 },

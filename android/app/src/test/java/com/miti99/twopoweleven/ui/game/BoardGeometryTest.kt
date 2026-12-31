@@ -62,6 +62,8 @@ class BoardGeometryTest {
         assertEquals(listOf(listOf(0L, 2, 0, 0), listOf(0L, 0, 0, 0), listOf(0L, 0, 0, 0), listOf(0L, 0, 0, 8)), rows.single())
         val hexagon = boardRows(Modes.of(ModeId.HEX).layout, emptyList()).single()
         assertEquals(listOf(3, 4, 5, 4, 3), hexagon.map { it.size })
+        val large = boardRows(Modes.of(ModeId.HEX_LARGE).layout, emptyList()).single()
+        assertEquals(listOf(4, 5, 6, 7, 6, 5, 4), large.map { it.size })
         val cube = boardRows(Modes.of(ModeId.CUBE).layout, listOf(TileView(1, "2,1,2", 4)))
         assertEquals(3, cube.size)
         assertEquals(4L, cube[2][1][2])

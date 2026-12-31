@@ -6,10 +6,18 @@
     <!-- Modes -->
     <string name="mode_classic">Cổ điển 4×4</string>
     <string name="mode_classic_tagline">Bàn 4×4 quen thuộc, gộp dần tới 2048.</string>
+    <string name="mode_small">Nhỏ 3×3</string>
+    <string name="mode_small_tagline">Bàn 9 ô chật chội, mục tiêu 256.</string>
+    <string name="mode_medium">Rộng 5×5</string>
+    <string name="mode_medium_tagline">Thêm chỗ xoay xở, mục tiêu lên 4096.</string>
     <string name="mode_large">Lớn 6×6</string>
     <string name="mode_large_tagline">Bàn 36 ô cho ván dài hơi, mục tiêu 8192.</string>
+    <string name="mode_huge">Khổng lồ 8×8</string>
+    <string name="mode_huge_tagline">Bàn 64 ô, ván rất dài, mục tiêu 16384.</string>
     <string name="mode_hex">Lục giác 19 ô</string>
     <string name="mode_hex_tagline">Ô lục giác, vuốt được theo 6 hướng.</string>
+    <string name="mode_hex_large">Lục giác 37 ô</string>
+    <string name="mode_hex_large_tagline">Bàn lớn, mỗi lượt thêm 3 khối, mục tiêu 8192.</string>
     <string name="mode_cube">Khối 3×3×3</string>
     <string name="mode_cube_tagline">Ba lớp chồng lên nhau, đẩy được xuyên lớp.</string>
     <string name="mode_rush">Một phút</string>
@@ -18,6 +26,8 @@
     <string name="mode_shooter_tagline">Bắn khối lên 5 làn để gộp các số giống nhau.</string>
 
     <!-- Home -->
+    <string name="home_square">Bàn vuông</string>
+    <string name="home_other">Kiểu bàn khác</string>
     <string name="home_continue">Chơi tiếp</string>
     <string name="home_continue_detail">%1$s · %2$s điểm</string>
     <string name="home_playing">Đang chơi</string>
@@ -115,7 +125,7 @@
     <string name="rules_slide_title">Vuốt để trượt</string>
     <string name="rules_slide">Vuốt để đẩy mọi khối về một phía cho tới khi chạm mép hoặc chạm khối khác.</string>
     <string name="rules_hex_title">Sáu hướng</string>
-    <string name="rules_hex">Bàn là hình lục giác mỗi cạnh 3 ô, tổng cộng 19 ô. Khối trượt theo 6 hướng: trái, phải và bốn hướng chéo.</string>
+    <string name="rules_hex">Bàn là hình lục giác mỗi cạnh %1$d ô, tổng cộng %2$d ô. Khối trượt theo 6 hướng: trái, phải và bốn hướng chéo.</string>
     <string name="rules_cube_title">Ba lớp</string>
     <string name="rules_cube">Bàn là khối lập phương 3×3×3, vẽ thành ba lớp từ trước ra sau. Trái, phải, lên, xuống đẩy khối trong từng lớp.</string>
     <string name="rules_cube_depth_title">Đẩy xuyên lớp</string>
@@ -125,8 +135,10 @@
     <string name="rules_new_title">Khối mới</string>
     <string name="rules_new" formatted="false">Sau mỗi lượt có khối di chuyển hoặc gộp, một khối mới hiện ở ô trống ngẫu nhiên, mang số 2 (90%) hoặc 4 (10%).</string>
     <string name="rules_new_cube" formatted="false">Sau mỗi lượt có khối di chuyển hoặc gộp, một khối mới hiện ở ô trống ngẫu nhiên, và 40% số lượt có thêm khối thứ hai. Mỗi khối mang số 2 (80%) hoặc 4 (20%).</string>
+    <string name="rules_new_three" formatted="false">Sau mỗi lượt có khối di chuyển hoặc gộp, 3 khối mới hiện ở các ô trống ngẫu nhiên. Mỗi khối mang số 2 (90%) hoặc 4 (10%). Khi không đủ 3 ô trống, khối mới chỉ lấp các ô còn lại.</string>
     <string name="rules_goal_title">Mục tiêu</string>
     <string name="rules_goal">Mỗi lần gộp được cộng điểm bằng số trên khối mới. Gộp được khối %1$s là thắng, sau đó bạn vẫn có thể chơi tiếp. Hết ván khi không còn hướng nào vuốt được.</string>
+    <string name="rules_goal_short">Trên bàn, số %1$s được viết gọn là %2$s.</string>
     <string name="rules_rush_title">60 giây</string>
     <string name="rules_rush">Đồng hồ bắt đầu chạy từ lượt đầu tiên, nên bạn có thể xem bàn trước khi chơi. Mỗi lần gộp được cộng điểm bằng số trên khối mới. Hết ván khi hết giờ hoặc khi không còn hướng nào vuốt được.</string>
     <string name="rules_shoot_title">Bắn khối</string>
@@ -186,7 +198,7 @@
     <string name="achievement_large">Đường dài</string>
     <string name="achievement_large_task">Gộp được khối 8192 ở chế độ Lớn 6×6.</string>
     <string name="achievement_all">Đa vũ trụ</string>
-    <string name="achievement_all_task">Thắng ở cả 5 chế độ có mục tiêu.</string>
+    <string name="achievement_all_task">Thắng ở cả 5 chế độ: Cổ điển 4×4, Lớn 6×6, Lục giác 19 ô, Khối 3×3×3 và Bắn 2048.</string>
 
     <!-- Settings -->
     <string name="settings_sound">Âm thanh</string>

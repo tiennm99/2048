@@ -3,9 +3,6 @@ package com.miti99.twopoweleven.game
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Tiles at the start of a game. */
-private const val START_TILES = 2
-
 /** Milliseconds between two ticks. The clock counts whole ticks. */
 private const val TICK_MILLIS = 100L
 
@@ -31,7 +28,9 @@ internal data class SlideState(
  * does not merge again in the same slide, and then new tiles come.
  *
  * @param twosPercent Share of new tiles that are a 2; the others are a 4.
- * @param secondTileChance Chance that a second tile comes after a move.
+ * @param startTiles Tiles at the start of a game.
+ * @param newTiles Tiles that come after a move, or as many as there is room for.
+ * @param secondTileChance Chance that one more comes after a move.
  * @param clockTicks Ticks until the game ends, null without a clock.
  */
 internal class SlideMode(
@@ -39,6 +38,8 @@ internal class SlideMode(
     private val board: Board,
     override val goal: Long?,
     private val twosPercent: Int = 90,
+    private val startTiles: Int = 2,
+    private val newTiles: Int = 1,
     private val secondTileChance: Double? = null,
     private val clockTicks: Int? = null,
 ) : GameMode {
@@ -53,7 +54,7 @@ internal class SlideMode(
 
     override fun newGame(seed: Long): GameState {
         val draft = Draft(emptyList(), Rng(seed.toInt()), nextKey = 1)
-        draft.addTiles(START_TILES)
+        draft.addTiles(startTiles)
         return SlideState(
             score = 0,
             rng = draft.rng.state,
@@ -80,7 +81,7 @@ internal class SlideMode(
         val slid = slide(state.tiles, direction) ?: return null
         val draft = Draft(slid.tiles, Rng(state.rng), state.nextKey)
         val second = secondTileChance != null && draft.rng.next() < secondTileChance
-        draft.addTiles(if (second) 2 else 1)
+        draft.addTiles(if (second) newTiles + 1 else newTiles)
         val next = state.copy(
             score = minOf(MAX_EXACT, state.score + slid.gains.sumOf { it.points }),
             rng = draft.rng.state,

@@ -100,6 +100,46 @@ class MainFlowTest {
         assertNotEquals(before, board())
     }
 
+    /** What tells a mode from the others: its name, the cells in each row of its board, a part of its rules and its hint. */
+    private class Look(val name: String, val rows: List<Int>, val rule: String, val hint: String?)
+
+    private fun look(mode: ModeId): Look {
+        val slide = "Vuốt để đẩy mọi khối về một phía"
+        val hex = "Vuốt ngang hoặc vuốt chéo, đủ 6 hướng"
+        return when (mode) {
+            ModeId.CLASSIC -> Look("Cổ điển 4×4", List(4) { 4 }, "Gộp được khối 2048 là thắng", slide)
+            ModeId.SMALL -> Look("Nhỏ 3×3", List(3) { 3 }, "Gộp được khối 256 là thắng", slide)
+            ModeId.MEDIUM -> Look("Rộng 5×5", List(5) { 5 }, "Gộp được khối 4096 là thắng", slide)
+            ModeId.LARGE -> Look("Lớn 6×6", List(6) { 6 }, "Gộp được khối 8192 là thắng", slide)
+            ModeId.HUGE -> Look("Khổng lồ 8×8", List(8) { 8 }, "Gộp được khối 16384 là thắng", slide)
+            ModeId.RUSH -> Look("Một phút", List(4) { 4 }, "Hết ván khi hết giờ", "Đồng hồ bắt đầu chạy từ lượt đầu tiên")
+            ModeId.HEX -> Look("Lục giác 19 ô", listOf(3, 4, 5, 4, 3), "một khối mới hiện ở ô trống", hex)
+            ModeId.HEX_LARGE -> Look("Lục giác 37 ô", listOf(4, 5, 6, 7, 6, 5, 4), "3 khối mới hiện ở các ô trống", hex)
+            ModeId.CUBE -> Look("Khối 3×3×3", List(9) { 3 }, "40% số lượt có thêm khối thứ hai", null)
+            ModeId.SHOOTER -> Look("Bắn 2048", emptyList(), "Chạm một làn để bắn", null)
+        }
+    }
+
+    @Test
+    fun everyModeOpensWithItsOwnBoardAndTexts() {
+        for (mode in ModeId.entries) {
+            val look = look(mode)
+            compose.onNodeWithTag("mode-${mode.key}").performScrollTo().performClick()
+            compose.waitUntil(5_000) { count("Vào chơi") == 1 }
+            compose.onNodeWithText(look.name).assertIsDisplayed()
+            compose.onNodeWithText(look.rule, substring = true).assertExists()
+            compose.onNodeWithText("Vào chơi").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText(look.name).assertIsDisplayed()
+            if (look.hint != null) compose.onNodeWithText(look.hint).assertIsDisplayed()
+            val rows = Regex("Hàng \\d+: ([^.]*)\\.").findAll(board()).map { it.groupValues[1].split(", ").size }.toList()
+            assertEquals(mode.key, look.rows, rows)
+            assertEquals(mode.key, if (mode == ModeId.SHOOTER) 5 else 0, Regex("Làn \\d+:").findAll(board()).count())
+            compose.onNodeWithContentDescription("Về màn hình chính").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("board")).fetchSemanticsNodes().isEmpty() }
+        }
+    }
+
     @Test
     fun rulesOpenByThemselvesOnlyOnce() {
         openMode(ModeId.CUBE)

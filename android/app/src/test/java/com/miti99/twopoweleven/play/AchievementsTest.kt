@@ -2,7 +2,6 @@ package com.miti99.twopoweleven.play
 
 import com.miti99.twopoweleven.data.Achievement
 import com.miti99.twopoweleven.game.ModeId
-import com.miti99.twopoweleven.game.Modes
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -46,14 +45,21 @@ class AchievementsTest {
     }
 
     @Test
-    fun theLastModeWonEarnsAllOfThem() {
-        val modes = ModeId.entries.filter { Modes.of(it).goal != null }
+    fun theLastOfFiveModesWonEarnsAllOfThem() {
+        val modes = listOf(ModeId.CLASSIC, ModeId.LARGE, ModeId.HEX, ModeId.CUBE, ModeId.SHOOTER)
         var had = emptySet<Achievement>()
         modes.forEachIndexed { index, mode ->
             val new = earned(mode, won = true, had = had)
             assertEquals("$mode", if (index == modes.lastIndex) 2 else 1, new.size)
             assertEquals(index == modes.lastIndex, Achievement.ALL_WINS in new)
             had = had + new
+        }
+    }
+
+    @Test
+    fun theOtherBoardsHaveNoAchievementOfTheirOwn() {
+        for (mode in listOf(ModeId.SMALL, ModeId.MEDIUM, ModeId.HUGE, ModeId.HEX_LARGE)) {
+            assertEquals("$mode", emptyList<Achievement>(), earned(mode, won = true))
         }
     }
 

@@ -7,6 +7,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Goals of the modes that slide on a flat board without a clock. */
+private val GOALS = mapOf(
+    ModeId.CLASSIC to 2048L, ModeId.SMALL to 256L, ModeId.MEDIUM to 4096L, ModeId.LARGE to 8192L, ModeId.HUGE to 16384L,
+    ModeId.HEX to 2048L, ModeId.HEX_LARGE to 8192L,
+)
+
 class RulesTest {
     private val classic = Modes.of(ModeId.CLASSIC)
     private val rush = Modes.of(ModeId.RUSH)
@@ -69,7 +75,7 @@ class RulesTest {
 
     @Test
     fun theFirstMergeOfTheGoalWinsAndTheGameGoesOn() {
-        for ((id, goal) in mapOf(ModeId.CLASSIC to 2048L, ModeId.LARGE to 8192L)) {
+        for ((id, goal) in GOALS) {
             val mode = Modes.of(id)
             assertEquals(goal, mode.goal)
             val state = mode.play(mode.read(slideJson(id, "0,0" to goal / 2, "1,0" to goal / 2)), Action.Slide(Direction.LEFT))!!.state
@@ -79,6 +85,24 @@ class RulesTest {
         }
         val state = rush.read(slideJson(ModeId.RUSH, "0,0" to 1024, "1,0" to 1024))
         assertFalse(rush.play(state, Action.Slide(Direction.LEFT))!!.state.won)
+    }
+
+    @Test
+    fun threeTilesComeOnTheLargeHexagonWhileThereIsRoom() {
+        val mode = Modes.of(ModeId.HEX_LARGE)
+        val start = mode.newGame(1)
+        assertEquals(3, mode.tiles(start).size)
+        val moved = mode.play(start, mode.legalActions(start).first())!!
+        assertEquals(3, moved.frames[1].tiles.size - moved.frames[0].tiles.size)
+
+        // All cells but the last are taken, and nothing merges when the last row slides right.
+        val cells = mode.layout.cells.map { it.id }.dropLast(1)
+        val full = cells.mapIndexed { index, cell -> cell to (8L shl (index * 5 % 11)) }.toTypedArray()
+        val state = mode.read(slideJson(ModeId.HEX_LARGE, *full))
+        val turn = mode.play(state, Action.Slide(Direction.RIGHT))!!
+        mode.requireSoundFrames(state, turn)
+        assertEquals(36, turn.frames[0].tiles.size)
+        assertEquals(37, mode.tiles(turn.state).size)
     }
 
     @Test

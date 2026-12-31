@@ -16,16 +16,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.miti99.twopoweleven.R
 import com.miti99.twopoweleven.game.CellShape
 import com.miti99.twopoweleven.game.ModeId
+import com.miti99.twopoweleven.game.Modes
+import com.miti99.twopoweleven.play.tileText
 import com.miti99.twopoweleven.ui.common.Icon
 import com.miti99.twopoweleven.ui.common.Overlay
 import com.miti99.twopoweleven.ui.common.TextButton
@@ -64,9 +69,10 @@ private fun DailyRules(goal: Long?) {
 
 @Composable
 private fun SlideRules(id: ModeId, goal: Long?) {
-    val shape = if (id == ModeId.HEX) CellShape.HEX else CellShape.SQUARE
+    val shape = Modes.of(id).layout.shape
     when (id) {
-        ModeId.HEX -> Rule(R.string.rules_hex_title, stringResource(R.string.rules_hex)) { SixWays() }
+        ModeId.HEX -> Rule(R.string.rules_hex_title, stringResource(R.string.rules_hex, 3, 19)) { SixWays() }
+        ModeId.HEX_LARGE -> Rule(R.string.rules_hex_title, stringResource(R.string.rules_hex, 4, 37)) { SixWays() }
         ModeId.CUBE -> {
             Rule(R.string.rules_cube_title, stringResource(R.string.rules_cube)) { Layers(listOf(2, 0, 4)) }
             Rule(R.string.rules_cube_depth_title, stringResource(R.string.rules_cube_depth)) {
@@ -86,14 +92,23 @@ private fun SlideRules(id: ModeId, goal: Long?) {
         Arrow()
         Tiles(shape, 0, 8)
     }
-    Rule(R.string.rules_new_title, stringResource(if (id == ModeId.CUBE) R.string.rules_new_cube else R.string.rules_new)) {
+    val new = when (id) {
+        ModeId.CUBE -> R.string.rules_new_cube
+        ModeId.HEX_LARGE -> R.string.rules_new_three
+        else -> R.string.rules_new
+    }
+    Rule(R.string.rules_new_title, stringResource(new)) {
         Tiles(shape, 2)
+        if (id == ModeId.HEX_LARGE) Tiles(shape, 2)
         Tiles(shape, 4)
     }
     if (goal == null) {
         Rule(R.string.rules_rush_title, stringResource(R.string.rules_rush)) { Icon(R.drawable.ic_clock, Palette.Gold, 44.dp) }
     } else {
-        Rule(R.string.rules_goal_title, stringResource(R.string.rules_goal, goal.toString())) { Tiles(shape, goal, size = 54.dp) }
+        val short = tileText(goal)
+        val text = stringResource(R.string.rules_goal, goal.toString()) +
+            if (short == goal.toString()) "" else " " + stringResource(R.string.rules_goal_short, goal.toString(), short)
+        Rule(R.string.rules_goal_title, text) { Tiles(shape, goal, size = 54.dp) }
     }
 }
 
@@ -142,12 +157,25 @@ private fun Rule(title: Int, text: String, picture: @Composable () -> Unit) {
         modifier = Modifier.fillMaxWidth().background(Palette.Panel, SHAPE).padding(14.dp),
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clearAndSetSemantics {},
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 4.dp).shrinkToFit().clearAndSetSemantics {},
         ) { picture() }
         BasicText(stringResource(title), style = Type.Label.copy(color = Palette.Gold), modifier = Modifier.semantics { heading() })
         BasicText(text, style = Type.Body.copy(color = Palette.Text))
+    }
+}
+
+/** Draws what is too wide for its place smaller as a whole. A row by itself would squeeze only its last parts, down to nothing. */
+internal fun Modifier.shrinkToFit(): Modifier = layout { measurable, constraints ->
+    val content = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+    val scale = if (content.width > constraints.maxWidth) constraints.maxWidth.toFloat() / content.width else 1f
+    layout((content.width * scale).roundToInt(), (content.height * scale).roundToInt()) {
+        content.placeWithLayer(0, 0) {
+            scaleX = scale
+            scaleY = scale
+            transformOrigin = TransformOrigin(0f, 0f)
+        }
     }
 }
 
