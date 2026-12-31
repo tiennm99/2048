@@ -9,11 +9,10 @@ once it is released.
 - **Undo.** Takes back up to 5 moves, except in `time-rush`. A game that used it sets no record from then on.
 - **Statistics and achievements.** Games played and won and the largest tile of every mode, and 12 achievements. Games begun
   before the version that adds them are not counted.
+- **Daily challenge and streak.** The date gives the mode and the game, the same for everyone. A 512 completes the day.
 
 ## Next
 
-3. **Daily challenge and streak.** The seed comes from the date, so everyone gets the same game. It has its own saved
-   game and never replaces the one in progress.
 4. **More boards.** 3×3, 5×5, 8×8 and a larger hexagon. `SlideMode` already takes any board; each one needs its texts,
    picture and golden game.
 

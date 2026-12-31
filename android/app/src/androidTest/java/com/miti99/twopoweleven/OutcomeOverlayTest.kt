@@ -52,6 +52,11 @@ class OutcomeOverlayTest {
 
     private data class Screen(val width: Int, val height: Int, val fontScale: Float, val achievements: List<Achievement> = emptyList())
 
+    /** The end of a game as [showResult] shows it. */
+    private var outcome by mutableStateOf<Outcome>(Outcome.Over(record = true, timeUp = false))
+    private var ui by mutableStateOf(GameUi(ready = true, score = 21_240, best = 21_240, largest = 512, started = true, over = true, canUndo = true))
+    private var outdated by mutableStateOf(false)
+
     private var screen by mutableStateOf(Screen(360, 800, 1f))
 
     /** Shows the end of a game with a new record on a screen of any size, small enough to fit into the real one. */
@@ -68,10 +73,41 @@ class OutcomeOverlayTest {
         ) {
             key(screen) {
                 Box(Modifier.requiredSize(screen.width.dp, screen.height.dp - BARS).consumeWindowInsets(WindowInsets.safeDrawing)) {
-                    val ui = GameUi(ready = true, score = 21_240, best = 21_240, largest = 512, started = true, over = true, canUndo = true, newAchievements = screen.achievements)
-                    OutcomeOverlay(Outcome.Over(record = true, timeUp = false), ModeId.CLASSIC, 2048, ui, {}, {}, {}, {})
+                    OutcomeOverlay(outcome, ModeId.CLASSIC, 2048, ui.copy(newAchievements = screen.achievements), {}, {}, {}, {}, outdated)
                 }
             }
+        }
+    }
+
+    @Test
+    fun aResultLeftOpenOverMidnightOffersTheNewDay() {
+        ui = ui.copy(day = 20_820, streak = 3, canUndo = false)
+        showResult()
+        for ((result, sameDay) in listOf(Outcome.Won to "Ván mới", Outcome.Over(record = false, timeUp = false) to "Chơi lại")) {
+            outcome = result
+            outdated = false
+            compose.onNodeWithText(sameDay).assertExists()
+            outdated = true
+            compose.onNodeWithText("Chơi hôm nay").assertExists()
+            compose.onNodeWithText(sameDay).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun aLastMoveThatCompletesTheDaySaysSo() {
+        ui = ui.copy(day = 20_820, streak = 3, canUndo = false)
+        outcome = Outcome.Over(record = false, timeUp = false, completed = true)
+        showResult()
+        compose.onNodeWithText("Không còn nước đi nào. Chuỗi hiện tại: 3 ngày.").assertExists()
+        // The sentence may be below the visible part, so what is always in view has to say it too.
+        val news = listOf(emptyList(), listOf(Achievement.TILE_512), listOf(Achievement.FOUR_PAIRS, Achievement.TILE_512))
+        for (size in listOf(568 to 320, 640 to 320, 914 to 411, 320 to 640, 360 to 800)) for (scale in listOf(1f, 1.3f, 2f)) for (new in news) {
+            screen = Screen(size.first, size.second, scale, new)
+            compose.waitForIdle()
+            val said = compose.onNodeWithText("Hoàn thành!").getUnclippedBoundsInRoot()
+            val button = compose.onNodeWithText("Chơi lại").getUnclippedBoundsInRoot()
+            assertTrue("$screen: the words end at ${said.bottom}, the button begins at ${button.top}", said.bottom <= button.top)
+            assertWhole("Hoàn thành!")
         }
     }
 

@@ -57,7 +57,7 @@ data class Tally(
 }
 
 /**
- * What is known of a mode when its screen opens.
+ * What is known of a slot when its screen opens. A game of another day does not belong to the slot.
  *
  * @property text The saved game, null when there is none.
  * @property known Whether the file could be read. If not, there may be a game that [text] does not tell of.
@@ -95,8 +95,35 @@ data class Progress(
     val largest: Long = 0,
 )
 
-/** @property last Mode of the last game that is still in progress. */
-data class Overview(val modes: Map<ModeId, Progress>, val last: ModeId?, val achievements: Set<Achievement> = emptySet())
+/**
+ * The daily challenge so far.
+ *
+ * @property day Date of the last game, null before the first one. The record, the score and whether a game is in
+ * progress in [progress] belong to it; the statistics there are those of all days.
+ * @property bests The best score of every date played. All of them are kept, because the clock can go back to a date.
+ */
+data class DailyProgress(
+    val day: Long? = null,
+    val progress: Progress = Progress(best = 0, playing = false, score = 0),
+    val done: DoneDays = DoneDays(),
+    val bests: Map<Long, Long> = emptyMap(),
+) {
+    /** The best score of a date, 0 when it is not known. */
+    fun bestOn(date: Long): Long = bests[date] ?: 0
+
+    fun isPlaying(date: Long): Boolean = day == date && progress.playing
+
+    /** Date of a game in progress that is not the one of [today]. */
+    fun unfinishedBesides(today: Long): Long? = day.takeIf { it != today && progress.playing }
+}
+
+/** @property last Mode of the last game that is still in progress, the daily challenge left out. */
+data class Overview(
+    val modes: Map<ModeId, Progress>,
+    val last: ModeId?,
+    val achievements: Set<Achievement> = emptySet(),
+    val daily: DailyProgress = DailyProgress(),
+)
 
 /**
  * Games and records on disk. Changes are queued and written one after the other by a coroutine of [scope],
@@ -113,25 +140,36 @@ class GamesRepository(private val store: DataStore<Preferences>, scope: Coroutin
 
     private data object Clear : Write
 
-    /** [board] writes the game, which the next save of the [mode] replaces. The record and the statistics add up. */
-    private class Save(val mode: ModeId, val best: Long, val tally: Tally, val board: (MutablePreferences) -> Unit) : Write
+    /** [board] writes the game, which the next save of the [slot] replaces. The record and the statistics add up. */
+    private class Save(val slot: Slot, val best: Long, val tally: Tally, val board: (MutablePreferences) -> Unit) : Write
 
     private val queue = Channel<Write>(Channel.UNLIMITED)
 
     val overview: Flow<Overview> = store.data.retryReads(TAG).map { data ->
-        val modes = ModeId.entries.associateWith { mode ->
-            Progress(
-                best = data[best(mode)] ?: 0,
-                playing = data[playing(mode)] ?: false,
-                score = data[score(mode)] ?: 0,
-                played = data[played(mode)] ?: 0,
-                won = data[won(mode)] ?: 0,
-                largest = data[largest(mode)] ?: 0,
-            )
-        }
+        val modes = ModeId.entries.associateWith { progress(data, it.key) }
         val recent = data[RECENT].orEmpty().split(',').mapNotNull { key -> ModeId.entries.find { it.key == key } }
-        Overview(modes, recent.firstOrNull { modes.getValue(it).playing }, achievements(data))
+        val bests = data.asMap().entries.mapNotNull { (key, score) ->
+            val day = (Slot.of(key.name.removePrefix(BEST)) as? Slot.Daily)?.challenge?.day
+            if (day != null && score is Long) day to score else null
+        }.toMap()
+        val day = data[DAY]
+        val daily = DailyProgress(
+            day,
+            progress(data, Slot.DAILY).copy(best = bests[day] ?: 0),
+            DoneDays.decode(data[DONE]),
+            bests,
+        )
+        Overview(modes, recent.firstOrNull { modes.getValue(it).playing }, achievements(data), daily)
     }
+
+    private fun progress(data: Preferences, slot: String) = Progress(
+        best = data[best(slot)] ?: 0,
+        playing = data[playing(slot)] ?: false,
+        score = data[score(slot)] ?: 0,
+        played = data[played(slot)] ?: 0,
+        won = data[won(slot)] ?: 0,
+        largest = data[largest(slot)] ?: 0,
+    )
 
     init {
         scope.launch {
@@ -164,12 +202,12 @@ class GamesRepository(private val store: DataStore<Preferences>, scope: Coroutin
                     kept += write
                 }
                 is Save -> {
-                    val older = kept.filterIsInstance<Save>().find { it.mode == write.mode }
+                    val older = kept.filterIsInstance<Save>().find { it.slot == write.slot }
                     if (older == null) {
                         kept += write
                     } else {
                         kept -= older
-                        kept += Save(write.mode, maxOf(older.best, write.best), older.tally + write.tally, write.board)
+                        kept += Save(write.slot, maxOf(older.best, write.best), older.tally + write.tally, write.board)
                     }
                 }
             }
@@ -183,15 +221,20 @@ class GamesRepository(private val store: DataStore<Preferences>, scope: Coroutin
             is Change -> write.change(data)
             Clear -> data.clear()
             is Save -> {
+                val slot = write.slot
                 write.board(data)
-                data[best(write.mode)] = maxOf(write.best, data[best(write.mode)] ?: 0)
-                add(data, write.mode, write.tally)
+                if (slot is Slot.Daily) data[DAY] = slot.challenge.day
+                data[best(slot.id)] = maxOf(write.best, data[best(slot.id)] ?: 0)
+                add(data, slot, write.tally)
             }
         }
     }
 
-    /** Reads a mode after everything queued so far has been written. */
-    suspend fun load(mode: ModeId): Saved {
+    /** Whether the game on the disk is that of a slot. All days share one place for it, but each has its own record. */
+    private fun isHeldBy(data: Preferences, slot: Slot) = slot !is Slot.Daily || data[DAY] == slot.challenge.day
+
+    /** Reads a slot after everything queued so far has been written. */
+    suspend fun load(slot: Slot): Saved {
         flush()
         val data = try {
             store.data.retryReads(TAG, LOAD_RETRIES).first()
@@ -199,14 +242,20 @@ class GamesRepository(private val store: DataStore<Preferences>, scope: Coroutin
             Log.w(TAG, "Cannot read the games", error)
             return Saved(text = null, bestBefore = 0, best = 0, rulesSeen = false, known = false)
         }
+        val seen = keysOfRules(slot).all { data[it] == true }
+        val best = data[best(slot.id)] ?: 0
+        if (!isHeldBy(data, slot)) {
+            return Saved(text = null, bestBefore = best, best = best, rulesSeen = seen, achievements = achievements(data))
+        }
+        val key = slot.key
         return Saved(
-            text = data[game(mode)],
-            bestBefore = data[bestBefore(mode)] ?: 0,
-            best = data[best(mode)] ?: 0,
-            rulesSeen = data[rulesSeen(mode)] ?: false,
-            history = data[history(mode)]?.split('\n').orEmpty(),
-            usedUndo = data[usedUndo(mode)] ?: false,
-            counted = data[counted(mode)]?.let { key -> Counted.entries.find { it.key == key } },
+            text = data[game(key)],
+            bestBefore = data[bestBefore(key)] ?: 0,
+            best = best,
+            rulesSeen = seen,
+            history = data[history(key)]?.split('\n').orEmpty(),
+            usedUndo = data[usedUndo(key)] ?: false,
+            counted = data[counted(key)]?.let { key -> Counted.entries.find { it.key == key } },
             achievements = achievements(data),
         )
     }
@@ -223,7 +272,7 @@ class GamesRepository(private val store: DataStore<Preferences>, scope: Coroutin
      * [history] and [encode] run off the main thread. An encoded state is a single line, so the history is kept as lines.
      */
     fun save(
-        mode: ModeId,
+        slot: Slot,
         playing: Boolean,
         score: Long,
         bestBefore: Long,
@@ -234,27 +283,30 @@ class GamesRepository(private val store: DataStore<Preferences>, scope: Coroutin
         encode: () -> String,
     ) {
         queue.trySend(
-            Save(mode, best, tally) { data ->
-                data[game(mode)] = encode()
+            Save(slot, best, tally) { data ->
+                val key = slot.key
+                data[game(key)] = encode()
                 val states = history()
-                if (states.isEmpty()) data.remove(history(mode)) else data[history(mode)] = states.joinToString("\n")
-                data[usedUndo(mode)] = usedUndo
-                data[playing(mode)] = playing
-                data[score(mode)] = score
-                data[bestBefore(mode)] = bestBefore
-                if (playing) {
-                    val others = data[RECENT].orEmpty().split(',').filter { it.isNotEmpty() && it != mode.key }
-                    data[RECENT] = (listOf(mode.key) + others).joinToString(",")
+                if (states.isEmpty()) data.remove(history(key)) else data[history(key)] = states.joinToString("\n")
+                data[usedUndo(key)] = usedUndo
+                data[playing(key)] = playing
+                data[score(key)] = score
+                data[bestBefore(key)] = bestBefore
+                if (playing && slot is Slot.Mode) {
+                    val others = data[RECENT].orEmpty().split(',').filter { it.isNotEmpty() && it != key }
+                    data[RECENT] = (listOf(key) + others).joinToString(",")
                 }
             },
         )
     }
 
-    private fun add(data: MutablePreferences, mode: ModeId, tally: Tally) {
-        data[counted(mode)] = tally.counted.key
-        if (tally.played > 0) data[played(mode)] = (data[played(mode)] ?: 0) + tally.played
-        if (tally.won > 0) data[won(mode)] = (data[won(mode)] ?: 0) + tally.won
-        if (tally.largest > (data[largest(mode)] ?: 0)) data[largest(mode)] = tally.largest
+    private fun add(data: MutablePreferences, slot: Slot, tally: Tally) {
+        val key = slot.key
+        data[counted(key)] = tally.counted.key
+        if (tally.played > 0) data[played(key)] = (data[played(key)] ?: 0) + tally.played
+        if (tally.won > 0) data[won(key)] = (data[won(key)] ?: 0) + tally.won
+        if (tally.largest > (data[largest(key)] ?: 0)) data[largest(key)] = tally.largest
+        if (tally.won > 0 && slot is Slot.Daily) data[DONE] = (DoneDays.decode(data[DONE]) + slot.challenge.day).encode()
         if (tally.achievements.isNotEmpty()) {
             data[ACHIEVEMENTS] = data[ACHIEVEMENTS].orEmpty() + tally.achievements.map { it.key }
         }
@@ -265,11 +317,14 @@ class GamesRepository(private val store: DataStore<Preferences>, scope: Coroutin
         return Achievement.entries.filterTo(LinkedHashSet()) { it.key in keys }
     }
 
-    fun markRulesSeen(mode: ModeId) {
-        queue.trySend(Change { it[rulesSeen(mode)] = true })
+    /** The challenge also explains the mode of the day, so it counts as seen there too. */
+    private fun keysOfRules(slot: Slot) = setOf(rulesSeen(slot.key), rulesSeen(slot.mode.key))
+
+    fun markRulesSeen(slot: Slot) {
+        queue.trySend(Change { data -> keysOfRules(slot).forEach { data[it] = true } })
     }
 
-    /** Forgets every game, record, statistic, achievement and seen rules. */
+    /** Forgets every game, record, statistic, achievement, day done and seen rules. */
     fun clear() {
         queue.trySend(Clear)
     }
@@ -281,17 +336,24 @@ class GamesRepository(private val store: DataStore<Preferences>, scope: Coroutin
         const val LOAD_RETRIES = 4L
         val RECENT = stringPreferencesKey("recent")
         val ACHIEVEMENTS = stringSetPreferencesKey("achievements")
-        fun game(mode: ModeId) = stringPreferencesKey("game_${mode.key}")
-        fun history(mode: ModeId) = stringPreferencesKey("history_${mode.key}")
-        fun usedUndo(mode: ModeId) = booleanPreferencesKey("used_undo_${mode.key}")
-        fun playing(mode: ModeId) = booleanPreferencesKey("playing_${mode.key}")
-        fun score(mode: ModeId) = longPreferencesKey("score_${mode.key}")
-        fun best(mode: ModeId) = longPreferencesKey("best_${mode.key}")
-        fun bestBefore(mode: ModeId) = longPreferencesKey("best_before_${mode.key}")
-        fun counted(mode: ModeId) = stringPreferencesKey("counted_${mode.key}")
-        fun played(mode: ModeId) = longPreferencesKey("played_${mode.key}")
-        fun won(mode: ModeId) = longPreferencesKey("won_${mode.key}")
-        fun largest(mode: ModeId) = longPreferencesKey("largest_${mode.key}")
-        fun rulesSeen(mode: ModeId) = booleanPreferencesKey("rules_seen_${mode.key}")
+
+        /** Date of the game of the daily challenge. */
+        val DAY = longPreferencesKey("day_daily")
+        val DONE = stringPreferencesKey("done_daily")
+        const val BEST = "best_"
+        fun game(slot: String) = stringPreferencesKey("game_$slot")
+        fun history(slot: String) = stringPreferencesKey("history_$slot")
+        fun usedUndo(slot: String) = booleanPreferencesKey("used_undo_$slot")
+        fun playing(slot: String) = booleanPreferencesKey("playing_$slot")
+        fun score(slot: String) = longPreferencesKey("score_$slot")
+
+        /** Takes the [Slot.id], unlike the others, so that every date has its own. */
+        fun best(id: String) = longPreferencesKey("$BEST$id")
+        fun bestBefore(slot: String) = longPreferencesKey("best_before_$slot")
+        fun counted(slot: String) = stringPreferencesKey("counted_$slot")
+        fun played(slot: String) = longPreferencesKey("played_$slot")
+        fun won(slot: String) = longPreferencesKey("won_$slot")
+        fun largest(slot: String) = longPreferencesKey("largest_$slot")
+        fun rulesSeen(slot: String) = booleanPreferencesKey("rules_seen_$slot")
     }
 }

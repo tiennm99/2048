@@ -28,8 +28,12 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.miti99.twopoweleven.data.Counted
+import com.miti99.twopoweleven.data.Slot
 import com.miti99.twopoweleven.data.Tally
 import com.miti99.twopoweleven.game.ModeId
+import com.miti99.twopoweleven.game.Modes
+import com.miti99.twopoweleven.play.currentDay
+import com.miti99.twopoweleven.play.dateText
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -165,10 +169,10 @@ class MainFlowTest {
         val tiles = rows.flatMapIndexed { y, row ->
             row.mapIndexedNotNull { x, value -> if (value == 0) null else """{"key":${y * 4 + x},"cell":"$x,$y","value":$value}""" }
         }
-        app.games.save(ModeId.CLASSIC, playing = true, score = 100, bestBefore = 100, best = 100, history = { history }) {
+        app.games.save(Slot.Mode(ModeId.CLASSIC), playing = true, score = 100, bestBefore = 100, best = 100, history = { history }) {
             """{"mode":"classic-4x4","score":100,"rng":1,"nextId":16,"won":false,"over":false,"moves":9,"tiles":[${tiles.joinToString(",")}]}"""
         }
-        app.games.markRulesSeen(ModeId.CLASSIC)
+        app.games.markRulesSeen(Slot.Mode(ModeId.CLASSIC))
     }
 
     @Test
@@ -238,7 +242,7 @@ class MainFlowTest {
 
     @Test
     fun aDoubleTapOnACardDoesNotShoot() {
-        app.games.markRulesSeen(ModeId.SHOOTER)
+        app.games.markRulesSeen(Slot.Mode(ModeId.SHOOTER))
         val card = compose.onNodeWithTag("mode-shooter").performScrollTo()
         compose.mainClock.autoAdvance = false
         card.performClick()
@@ -279,10 +283,10 @@ class MainFlowTest {
 
     /** Puts a game on the disk that one slide to the left wins. */
     private fun saveOneSlideFromTheGoal() {
-        app.games.save(ModeId.CLASSIC, playing = true, score = 100, bestBefore = 100, best = 100) {
+        app.games.save(Slot.Mode(ModeId.CLASSIC), playing = true, score = 100, bestBefore = 100, best = 100) {
             ONE_SLIDE_FROM_THE_GOAL
         }
-        app.games.markRulesSeen(ModeId.CLASSIC)
+        app.games.markRulesSeen(Slot.Mode(ModeId.CLASSIC))
     }
 
     @Test
@@ -300,10 +304,10 @@ class MainFlowTest {
 
     @Test
     fun aWinShowsUpInTheStatistics() {
-        app.games.save(ModeId.CLASSIC, playing = true, score = 100, bestBefore = 100, best = 100, tally = Tally(Counted.PLAYED, played = 1)) {
+        app.games.save(Slot.Mode(ModeId.CLASSIC), playing = true, score = 100, bestBefore = 100, best = 100, tally = Tally(Counted.PLAYED, played = 1)) {
             ONE_SLIDE_FROM_THE_GOAL
         }
-        app.games.markRulesSeen(ModeId.CLASSIC)
+        app.games.markRulesSeen(Slot.Mode(ModeId.CLASSIC))
         openMode(ModeId.CLASSIC, rules = false)
         compose.onNodeWithTag("board").performTouchInput { swipeLeft() }
         compose.waitUntil(5_000) { count("Thắng rồi!") == 1 }
@@ -326,11 +330,11 @@ class MainFlowTest {
 
     @Test
     fun anAchievementIsToldAboveTheBoard() {
-        app.games.save(ModeId.CLASSIC, playing = true, score = 100, bestBefore = 100, best = 100, tally = Tally(Counted.PLAYED, played = 1)) {
+        app.games.save(Slot.Mode(ModeId.CLASSIC), playing = true, score = 100, bestBefore = 100, best = 100, tally = Tally(Counted.PLAYED, played = 1)) {
             """{"mode":"classic-4x4","score":100,"rng":1,"nextId":3,"won":false,"over":false,"moves":9,"tiles":[""" +
                 """{"key":1,"cell":"0,0","value":64},{"key":2,"cell":"1,0","value":64}]}"""
         }
-        app.games.markRulesSeen(ModeId.CLASSIC)
+        app.games.markRulesSeen(Slot.Mode(ModeId.CLASSIC))
         openMode(ModeId.CLASSIC, rules = false)
         compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("board").performTouchInput { swipeLeft() }
@@ -349,11 +353,11 @@ class MainFlowTest {
     /** Reads what screen readers get from the system: the semantics tree also holds nodes that are hidden from them. */
     @Test
     fun aMoveAndItsAchievementBothReachScreenReaders() {
-        app.games.save(ModeId.CLASSIC, playing = true, score = 100, bestBefore = 100, best = 100, tally = Tally(Counted.PLAYED, played = 1)) {
+        app.games.save(Slot.Mode(ModeId.CLASSIC), playing = true, score = 100, bestBefore = 100, best = 100, tally = Tally(Counted.PLAYED, played = 1)) {
             """{"mode":"classic-4x4","score":100,"rng":1,"nextId":3,"won":false,"over":false,"moves":9,"tiles":[""" +
                 """{"key":1,"cell":"0,0","value":64},{"key":2,"cell":"1,0","value":64}]}"""
         }
-        app.games.markRulesSeen(ModeId.CLASSIC)
+        app.games.markRulesSeen(Slot.Mode(ModeId.CLASSIC))
         openMode(ModeId.CLASSIC, rules = false)
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         fun spoken(node: AccessibilityNodeInfo?): List<String> = if (node == null) emptyList() else {
@@ -364,5 +368,44 @@ class MainFlowTest {
             val texts = spoken(automation.rootInActiveWindow)
             texts.any { it.startsWith("Thành 128.") } && texts.any { it.startsWith("Thành tích mới: Khởi động") }
         }
+    }
+
+    @Test
+    fun theChallengeIsKeptApartFromItsMode() {
+        compose.onNodeWithTag("daily").performScrollTo().performClick()
+        compose.waitUntil(5_000) { count("Vào chơi") == 1 }
+        compose.onNodeWithText("Vào chơi").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Thử thách ${dateText(currentDay())}").assertIsDisplayed()
+        compose.onNodeWithText("Mục tiêu 512").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Hoàn tác").assertDoesNotExist()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithTag("continue").assertDoesNotExist()
+    }
+
+    @Test
+    fun anUnfinishedChallengeOfAnotherDayIsNotLostWithoutAsking() {
+        val yesterday = Slot.Daily(currentDay() - 1)
+        val mode = Modes.of(yesterday.mode)
+        val start = mode.newGame(yesterday.challenge.seed)
+        val state = mode.play(start, mode.legalActions(start).first())!!.state
+        app.games.save(yesterday, playing = true, score = state.score, bestBefore = 0, best = state.score) { mode.encode(state) }
+        app.games.markRulesSeen(yesterday)
+        app.games.markRulesSeen(Slot.Daily(currentDay()))
+        val title = "Còn ván ngày ${dateText(currentDay() - 1)}"
+        val card = compose.onNodeWithTag("daily")
+        compose.waitUntil(5_000) { app.overview.value?.daily?.progress?.playing == true }
+        card.performScrollTo().performClick()
+        compose.waitUntil(5_000) { count(title) == 1 }
+        compose.onNodeWithText("Chơi tiếp").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Thử thách ${dateText(currentDay() - 1)}").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Ván mới").performClick()
+        compose.waitUntil(5_000) { count(title) == 1 }
+        compose.onNodeWithText("Chơi hôm nay").performClick()
+        compose.waitUntil(5_000) { count("Thử thách ${dateText(currentDay())}") == 1 }
+        compose.onNodeWithTag("board").assertIsDisplayed()
+        compose.onNode(hasContentDescription("Điểm 0")).assertExists()
     }
 }

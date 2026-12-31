@@ -4,9 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.miti99.twopoweleven.data.Achievement
 import com.miti99.twopoweleven.data.Counted
+import com.miti99.twopoweleven.data.DoneDays
 import com.miti99.twopoweleven.data.GamesRepository
+import com.miti99.twopoweleven.data.Slot
 import com.miti99.twopoweleven.data.Tally
 import com.miti99.twopoweleven.game.Action
+import com.miti99.twopoweleven.game.DAILY_GOAL
+import com.miti99.twopoweleven.game.DailyChallenge
 import com.miti99.twopoweleven.game.GameMode
 import com.miti99.twopoweleven.game.GameState
 import com.miti99.twopoweleven.game.Status
@@ -29,7 +33,10 @@ sealed interface Outcome {
     /** The goal was reached for the first time; the game goes on. */
     data object Won : Outcome
 
-    data class Over(val record: Boolean, val timeUp: Boolean) : Outcome
+    /** @property completed Whether the game has completed the challenge of its day, with this move or an earlier one. */
+    data class Over(val record: Boolean, val timeUp: Boolean, val completed: Boolean = false) : Outcome {
+        val isGood: Boolean get() = record || completed
+    }
 }
 
 /**
@@ -54,6 +61,9 @@ data class Move(
  * @property canUndo Whether there is a move to take back.
  * @property recordNotice Whether the player is to be told that this game no longer counts for the record.
  * @property newAchievements Those the player is still to be told of.
+ * @property day Date of the game when it is a daily challenge.
+ * @property streak Days in a row with the challenge done, up to [day] or the day before.
+ * @property expired Whether the challenge of another day has to take the place of this one.
  */
 data class GameUi(
     val ready: Boolean = false,
@@ -73,19 +83,35 @@ data class GameUi(
     val canUndo: Boolean = false,
     val recordNotice: Boolean = false,
     val newAchievements: List<Achievement> = emptyList(),
+    val day: Long? = null,
+    val streak: Long = 0,
+    val expired: Boolean = false,
 ) {
     /** Whether a new game would throw something away. */
     val inProgress: Boolean get() = started && !over
 }
 
-/** One mode being played. Every change goes through here, on the main thread, and is saved at once. */
+/**
+ * One mode being played, or the challenge of one day. Every change goes through here, on the main thread, and is saved
+ * at once.
+ *
+ * @param daily The challenge; its [mode] is the one of the day. A game of it counts for that day however late it ends,
+ * but none begins on another day.
+ * @param today The date on the clock of the device, in days since 1970.
+ */
 class GameViewModel(
     val mode: GameMode,
     private val games: GamesRepository,
     private val now: () -> Long,
     private val seed: () -> Long = { Random.nextLong() },
     private val background: CoroutineDispatcher = Dispatchers.Default,
+    private val daily: DailyChallenge? = null,
+    private val today: () -> Long = ::currentDay,
 ) : ViewModel() {
+    private val slot = daily?.let(Slot::Daily) ?: Slot.Mode(mode.id)
+
+    /** Tile to reach, null when there is no goal. */
+    val goal: Long? = if (daily == null) mode.goal else DAILY_GOAL
 
     private val _ui = MutableStateFlow(GameUi())
     val ui: StateFlow<GameUi> = _ui.asStateFlow()
@@ -99,8 +125,11 @@ class GameViewModel(
     private var best = 0L
     private var bestBefore = 0L
 
-    /** Whether moves can be taken back here. Against a clock that would win back time. */
-    val hasUndo: Boolean = mode.clockMillis == null
+    /** Whether moves can be taken back here. Against a clock that would win back time; the challenge is the same for all. */
+    val hasUndo: Boolean = mode.clockMillis == null && daily == null
+
+    /** Whether a new game would be the challenge of another day. */
+    val outdated: Boolean get() = daily != null && daily.day != today()
 
     /** The states before the last moves, the oldest first. */
     private var history = emptyList<GameState>()
@@ -115,6 +144,8 @@ class GameViewModel(
     /** Those earned in any mode. */
     private var achievements = emptySet<Achievement>()
 
+    private var doneDays = DoneDays()
+
     private var attended = false
     private var clock: Job? = null
 
@@ -125,7 +156,7 @@ class GameViewModel(
 
     init {
         viewModelScope.launch {
-            val saved = games.load(mode.id)
+            val saved = games.load(slot)
             // Taken back to its first board, a game is as good as left: going on with it would silently set no record.
             val restored = saved.text?.let { decode(it) }?.takeUnless { saved.usedUndo && !mode.isStarted(it) }
             if (restored != null) {
@@ -140,14 +171,41 @@ class GameViewModel(
             _ui.update { it.copy(rulesUnseen = !saved.rulesSeen) }
             when {
                 restored != null -> show(restored, fresh = false)
+                outdated -> show(newBoard(), fresh = true)
                 saved.known -> startGame()
                 // There may be a game on the disk, so nothing is written over it before the player plays.
-                else -> show(mode.newGame(seed()), fresh = true)
+                else -> show(newBoard(), fresh = true)
             }
+            if (attended) expireUnplayed()
             // The games of the other modes stay open too and earn some of them.
-            games.overview.collect { achievements = achievements + it.achievements }
+            games.overview.collect { overview ->
+                achievements = achievements + overview.achievements
+                doneDays = overview.daily.done
+                _ui.update { it.copy(streak = streak()) }
+            }
         }
     }
+
+    /** Every attempt at a challenge is the same game. */
+    private fun newBoard() = mode.newGame(daily?.seed ?: seed())
+
+    private fun reachedGoal(state: GameState) = if (daily == null) mode.goal != null && state.won else state.largest >= DAILY_GOAL
+
+    /** What this game has just done may not be on the disk yet. */
+    private fun streak(): Long {
+        val day = daily?.day ?: return 0
+        return (if (counted == Counted.WON) doneDays + day else doneDays).streak(day)
+    }
+
+    /** A board that nobody has played makes room for the challenge of the new day. */
+    private fun expireUnplayed(): Boolean {
+        val state = game ?: return false
+        if (!outdated || mode.isStarted(state)) return false
+        _ui.update { it.copy(expired = true) }
+        return true
+    }
+
+    fun dismissExpired() = _ui.update { it.copy(expired = false) }
 
     private suspend fun decode(text: String): GameState? =
         withContext(background) { runCatching { mode.decode(text) }.getOrNull() }
@@ -163,6 +221,7 @@ class GameViewModel(
     fun play(action: Action): Turn? {
         countTime()
         val before = game ?: return null
+        if (expireUnplayed()) return null
         if (before.over) {
             // The result was put away to look at the board; trying to go on brings it back.
             _ui.update { it.copy(outcome = overOutcome(before)) }
@@ -185,7 +244,7 @@ class GameViewModel(
     /** A goal can be reached, taken back and reached again; [counted] only ever goes forward. */
     private fun count(state: GameState) {
         if (counted == Counted.NOT_YET) counted = Counted.PLAYED
-        if (counted == Counted.PLAYED && mode.goal != null && state.won) counted = Counted.WON
+        if (counted == Counted.PLAYED && reachedGoal(state)) counted = Counted.WON
     }
 
     private fun moveOf(before: GameState, turn: Turn): Move {
@@ -223,6 +282,10 @@ class GameViewModel(
     fun dismissAchievements(told: Collection<Achievement>) = _ui.update { it.copy(newAchievements = it.newAchievements - told.toSet()) }
 
     fun newGame() {
+        if (outdated) _ui.update { it.copy(expired = true) } else replaceGame()
+    }
+
+    private fun replaceGame() {
         stopClock()
         bestBefore = best
         startGame()
@@ -234,7 +297,7 @@ class GameViewModel(
      */
     fun leave() {
         val state = game ?: return
-        if (state.over || (usedUndo && !mode.isStarted(state))) newGame()
+        if (state.over || (usedUndo && !mode.isStarted(state))) replaceGame()
     }
 
     /** The result also names the new achievements, so they are not told again. */
@@ -243,7 +306,7 @@ class GameViewModel(
     fun markRulesSeen() {
         if (!_ui.value.rulesUnseen) return
         _ui.update { it.copy(rulesUnseen = false) }
-        games.markRulesSeen(mode.id)
+        games.markRulesSeen(slot)
     }
 
     /** Tells whether the player can see and play the board. The clock only runs meanwhile. */
@@ -251,6 +314,7 @@ class GameViewModel(
         if (value == attended) return
         if (value) {
             attended = true
+            expireUnplayed()
             if (isTicking) startClock()
         } else {
             countTime()
@@ -267,7 +331,7 @@ class GameViewModel(
         usedUndo = false
         counted = Counted.NOT_YET
         countedInSave = Counted.NOT_YET
-        show(mode.newGame(seed()), fresh = true)
+        show(newBoard(), fresh = true)
         save()
     }
 
@@ -300,6 +364,8 @@ class GameViewModel(
                 recordNotice = undone && it.recordNotice,
                 // They are saved, but the player may have moved on before being told.
                 newAchievements = it.newAchievements,
+                day = daily?.day,
+                streak = streak(),
             )
         }
         // The player may have been waiting for a saved game to be read.
@@ -307,7 +373,7 @@ class GameViewModel(
     }
 
     private fun accept(state: GameState, move: Move) {
-        val won = mode.goal != null && state.won && game?.won == false
+        val won = reachedGoal(state) && game?.let(::reachedGoal) == false
         game = state
         if (!usedUndo) best = maxOf(best, state.score)
         val status = mode.status(state)
@@ -333,13 +399,16 @@ class GameViewModel(
                 canUndo = history.isNotEmpty(),
                 // The clock ends the game after a move that has already been told.
                 newAchievements = if (move.id == it.move.id) it.newAchievements else it.newAchievements + move.achievements,
+                streak = streak(),
             )
         }
     }
 
     private fun overOutcome(state: GameState) = Outcome.Over(
-        record = !usedUndo && state.score > bestBefore,
+        // The first game of a day has no score to beat.
+        record = !usedUndo && state.score > bestBefore && (daily == null || bestBefore > 0),
         timeUp = mode.status(state).timeLeftMillis == 0L,
+        completed = daily != null && reachedGoal(state),
     )
 
     private fun openLanes(state: GameState): Set<Int> =
@@ -359,7 +428,7 @@ class GameViewModel(
         countedInSave = counted
         unsavedTicks = 0
         games.save(
-            mode = mode.id,
+            slot = slot,
             playing = mode.isStarted(state) && !state.over,
             score = state.score,
             bestBefore = bestBefore,

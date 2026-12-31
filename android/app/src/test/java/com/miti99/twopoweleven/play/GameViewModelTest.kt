@@ -10,6 +10,7 @@ import com.miti99.twopoweleven.data.Achievement
 import com.miti99.twopoweleven.data.GamesRepository
 import com.miti99.twopoweleven.data.Overview
 import com.miti99.twopoweleven.data.Progress
+import com.miti99.twopoweleven.data.Slot
 import com.miti99.twopoweleven.data.Tally
 import com.miti99.twopoweleven.game.Action
 import com.miti99.twopoweleven.game.BoardLayout
@@ -150,7 +151,7 @@ class GameViewModelTest {
     @Test
     fun aBrokenSaveStartsANewGameAndKeepsTheRecord() = test {
         val games = GamesRepository(store, backgroundScope)
-        games.save(ModeId.CLASSIC, playing = true, score = 5, bestBefore = 0, best = 70) { "not a game" }
+        games.save(Slot.Mode(ModeId.CLASSIC), playing = true, score = 5, bestBefore = 0, best = 70) { "not a game" }
         runCurrent()
         val ui = open().ui.value
         assertEquals(0, ui.score)
@@ -500,7 +501,7 @@ class GameViewModelTest {
     fun aBrokenHistoryIsLeftOutAndTheGameStays() = test {
         val games = GamesRepository(store, backgroundScope)
         val history = { listOf("0 false false 0 20", "not a game") }
-        games.save(ModeId.CLASSIC, playing = true, score = 20, bestBefore = 0, best = 20, usedUndo = true, history = history) {
+        games.save(Slot.Mode(ModeId.CLASSIC), playing = true, score = 20, bestBefore = 0, best = 20, usedUndo = true, history = history) {
             "20 false false 2 20"
         }
         runCurrent()
@@ -702,7 +703,7 @@ class GameViewModelTest {
     fun theWorkOfAMoveDoesNotGrowWhileTheDiskIsFull() = test {
         val games = GamesRepository(store, backgroundScope)
         var encoded = 0
-        fun save() = games.save(ModeId.CLASSIC, playing = true, score = 0, bestBefore = 0, best = 0) { "${encoded++}" }
+        fun save() = games.save(Slot.Mode(ModeId.CLASSIC), playing = true, score = 0, bestBefore = 0, best = 0) { "${encoded++}" }
         store.failing = true
         repeat(50) {
             save()
@@ -719,12 +720,12 @@ class GameViewModelTest {
     fun deletingEverythingAlsoDropsWhatCouldNotBeSaved() = test {
         val games = GamesRepository(store, backgroundScope)
         store.failing = true
-        games.save(ModeId.CLASSIC, playing = true, score = 5, bestBefore = 0, best = 5, tally = Tally(largest = 8)) { "a game" }
+        games.save(Slot.Mode(ModeId.CLASSIC), playing = true, score = 5, bestBefore = 0, best = 5, tally = Tally(largest = 8)) { "a game" }
         runCurrent()
         games.clear()
         runCurrent()
         store.failing = false
-        games.save(ModeId.HEX, playing = true, score = 7, bestBefore = 0, best = 7) { "another" }
+        games.save(Slot.Mode(ModeId.HEX), playing = true, score = 7, bestBefore = 0, best = 7) { "another" }
         assertEquals(Progress(best = 0, playing = false, score = 0), progress())
         assertEquals(7, progress(ModeId.HEX).best)
     }
@@ -805,7 +806,7 @@ class GameViewModelTest {
         val others = setOf(Achievement.WIN_LARGE, Achievement.WIN_HEX, Achievement.WIN_CUBE, Achievement.WIN_SHOOTER)
         val model = open()
         GamesRepository(store, backgroundScope)
-            .save(ModeId.HEX, playing = true, score = 0, bestBefore = 0, best = 0, tally = Tally(achievements = others)) { "" }
+            .save(Slot.Mode(ModeId.HEX), playing = true, score = 0, bestBefore = 0, best = 0, tally = Tally(achievements = others)) { "" }
         runCurrent()
         model.play(UP)
         assertEquals(listOf(Achievement.WIN_CLASSIC, Achievement.ALL_WINS), model.ui.value.newAchievements)

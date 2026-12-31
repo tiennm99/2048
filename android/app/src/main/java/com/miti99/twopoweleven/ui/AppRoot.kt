@@ -9,7 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -25,8 +27,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.miti99.twopoweleven.GameApplication
 import com.miti99.twopoweleven.R
 import com.miti99.twopoweleven.data.Settings
+import com.miti99.twopoweleven.data.Slot
 import com.miti99.twopoweleven.feedback.Haptics
-import com.miti99.twopoweleven.game.ModeId
+import com.miti99.twopoweleven.play.currentDay
 import com.miti99.twopoweleven.ui.common.Feedback
 import com.miti99.twopoweleven.ui.common.LocalFeedback
 import com.miti99.twopoweleven.ui.common.LocalPictures
@@ -34,7 +37,9 @@ import com.miti99.twopoweleven.ui.common.Picture
 import com.miti99.twopoweleven.ui.common.coveredBy
 import com.miti99.twopoweleven.ui.common.ignoreTouchesWhile
 import com.miti99.twopoweleven.ui.common.rememberSystemReducedMotion
+import com.miti99.twopoweleven.ui.common.rememberToday
 import com.miti99.twopoweleven.ui.game.GameScreen
+import com.miti99.twopoweleven.ui.home.ConfirmToday
 import com.miti99.twopoweleven.ui.home.HomeScreen
 import com.miti99.twopoweleven.ui.settings.SettingsOverlay
 import com.miti99.twopoweleven.ui.stats.StatsScreen
@@ -58,9 +63,12 @@ fun AppRoot(app: GameApplication) {
     val feedback = remember(view) { Feedback(app.sounds, Haptics(view) { app.currentSettings.vibration }) }
 
     var openKey by rememberSaveable { mutableStateOf<String?>(null) }
-    val open = ModeId.entries.find { it.key == openKey }
+    val open = Slot.of(openKey)
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showStats by rememberSaveable { mutableStateOf(false) }
+    // Date of the unfinished challenge that is being asked about.
+    var askedDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    val today = rememberToday()
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
 
@@ -69,9 +77,15 @@ fun AppRoot(app: GameApplication) {
     val homeInView by remember { derivedStateOf { away.value > 0f } }
     val duration = if (reducedMotion) 0 else 220
 
-    fun openMode(mode: ModeId) {
-        openKey = mode.key
+    fun openSlot(slot: Slot) {
+        openKey = slot.id
         scope.launch { away.animateTo(0f, tween(duration)) }
+    }
+
+    /** All days share one place on the disk, so a game of another day must not be replaced without asking. */
+    fun openDaily() {
+        val other = overview?.daily?.unfinishedBesides(currentDay())
+        if (other != null) askedDay = other else openSlot(Slot.Daily(currentDay()))
     }
 
     fun goHome() {
@@ -96,13 +110,15 @@ fun AppRoot(app: GameApplication) {
             if (open == null || homeInView) {
                 HomeScreen(
                     overview = overview,
+                    today = today,
                     scroll = scroll,
-                    onOpen = ::openMode,
+                    onOpen = { openSlot(Slot.Mode(it)) },
+                    onDaily = ::openDaily,
                     onStats = { showStats = true },
                     onSettings = { showSettings = true },
                     modifier = Modifier
                         .graphicsLayer { alpha = away.value }
-                        .coveredBy(open != null || showStats || showSettings),
+                        .coveredBy(open != null || showStats || showSettings || askedDay != null),
                 )
             }
             if (open != null) {
@@ -115,18 +131,39 @@ fun AppRoot(app: GameApplication) {
                         scaleY = scale
                     },
                 ) {
-                    GameScreen(
-                        id = open,
-                        games = app.games,
-                        generation = generation.count,
-                        covered = showStats || showSettings,
-                        onHome = ::goHome,
-                        onBackGesture = ::followBack,
-                        onSettings = { showSettings = true },
-                    )
+                    // At midnight one challenge follows the other without a way over home.
+                    key(open.id) {
+                        GameScreen(
+                            slot = open,
+                            games = app.games,
+                            generation = generation.count,
+                            covered = showStats || showSettings,
+                            onHome = ::goHome,
+                            onToday = { openKey = Slot.Daily(currentDay()).id },
+                            onBackGesture = ::followBack,
+                            onSettings = { showSettings = true },
+                        )
+                    }
                 }
             }
-            StatsScreen(showStats, overview, onClose = { showStats = false })
+            // The card shows them while it goes away, too.
+            var shownDay by remember { mutableLongStateOf(today) }
+            askedDay?.let { shownDay = it }
+            ConfirmToday(
+                visible = askedDay != null,
+                day = shownDay,
+                score = overview?.daily?.progress?.score ?: 0,
+                onDismiss = { askedDay = null },
+                onKeep = {
+                    askedDay = null
+                    openSlot(Slot.Daily(shownDay))
+                },
+                onToday = {
+                    askedDay = null
+                    openSlot(Slot.Daily(currentDay()))
+                },
+            )
+            StatsScreen(showStats, overview, today, onClose = { showStats = false })
             SettingsOverlay(
                 visible = showSettings,
                 settings = current,
@@ -136,6 +173,7 @@ fun AppRoot(app: GameApplication) {
                     app.settings.update { Settings() }
                     generation.count += 1
                     openKey = null
+                    askedDay = null
                     showSettings = false
                     scope.launch { away.snapTo(1f) }
                 },

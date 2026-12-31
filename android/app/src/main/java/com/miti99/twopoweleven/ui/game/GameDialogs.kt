@@ -57,7 +57,7 @@ private const val FULL_CARD = 472
 private val SMALLEST = 8.sp
 
 @Composable
-fun ConfirmNewGame(visible: Boolean, score: Long, onKeep: () -> Unit, onNew: () -> Unit) {
+fun ConfirmNewGame(visible: Boolean, score: Long, daily: Boolean, onKeep: () -> Unit, onNew: () -> Unit) {
     Overlay(
         visible = visible,
         title = stringResource(R.string.confirm_new_title),
@@ -69,11 +69,15 @@ fun ConfirmNewGame(visible: Boolean, score: Long, onKeep: () -> Unit, onNew: () 
             )
         },
     ) {
-        BodyText(stringResource(R.string.confirm_new_text, groupDigits(score)))
+        BodyText(stringResource(if (daily) R.string.daily_confirm_new_text else R.string.confirm_new_text, groupDigits(score)))
     }
 }
 
-/** The dialog for a goal reached or a game that has ended; [outcome] null closes it. */
+/**
+ * The dialog for a goal reached or a game that has ended; [outcome] null closes it.
+ *
+ * @param outdated Whether a new game would be the challenge of another day.
+ */
 @Composable
 fun OutcomeOverlay(
     outcome: Outcome?,
@@ -84,6 +88,7 @@ fun OutcomeOverlay(
     onUndo: () -> Unit,
     onNew: () -> Unit,
     onHome: () -> Unit,
+    outdated: Boolean = false,
 ) {
     // What was last shown stays on the card while it goes away.
     var shown by remember { mutableStateOf(outcome) }
@@ -94,11 +99,20 @@ fun OutcomeOverlay(
     }
     val over = shown as? Outcome.Over
     val title = when {
-        over == null -> R.string.won_title
+        over == null -> if (end.day != null) R.string.daily_won_title else R.string.won_title
+        // The title is always in view, while the text may have to be scrolled to.
+        over.completed -> R.string.daily_won_title
         over.timeUp -> R.string.over_time_title
         id == ModeId.SHOOTER -> R.string.over_shooter_title
         else -> R.string.over_title
     }
+    val newGame = stringResource(
+        when {
+            outdated -> R.string.daily_play_today
+            over == null -> R.string.new_game
+            else -> R.string.play_again
+        },
+    )
     val room = LocalConfiguration.current.screenHeightDp
     val low = room < 480
     val fontScale = LocalDensity.current.fontScale
@@ -110,7 +124,7 @@ fun OutcomeOverlay(
         actions = {
             if (over == null) {
                 ButtonPair(
-                    { TextButton(stringResource(R.string.new_game), onNew, it) },
+                    { TextButton(newGame, onNew, it) },
                     { TextButton(stringResource(R.string.keep_playing), onDismiss, it, Tones.Gold) },
                 )
             } else {
@@ -123,7 +137,7 @@ fun OutcomeOverlay(
                     TextButton(stringResource(R.string.other_mode), onHome, it, oneLine = tight)
                 }
                 val again: @Composable (Modifier) -> Unit = {
-                    TextButton(stringResource(R.string.play_again), onNew, it, Tones.Gold, oneLine = tight)
+                    TextButton(newGame, onNew, it, Tones.Gold, oneLine = tight)
                 }
                 if (tight) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -136,15 +150,15 @@ fun OutcomeOverlay(
             }
         },
     ) {
-        val picture = if (over == null || over.record) R.drawable.trophy else R.drawable.game_over
+        val picture = if (over == null || over.isGood) R.drawable.trophy else R.drawable.game_over
         // The third button, new achievements and larger text need room. The picture gives up some, and the score comes
         // before the sentence.
         val news = end.newAchievements.size
-        val cramped = (end.canUndo || news > 0) && (low || room < 440 + (190 + 50 * news) * fontScale)
+        val cramped = (end.canUndo || news > 0 || end.day != null) && (low || room < 440 + (190 + 50 * news) * fontScale)
         val scores: @Composable () -> Unit = {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 ScorePanel(stringResource(R.string.score), end.score, Modifier.weight(1f))
-                ScorePanel(stringResource(R.string.best), end.best, Modifier.weight(1f), color = Palette.Gold)
+                ScorePanel(stringResource(end.bestName), end.best, Modifier.weight(1f), color = Palette.Gold)
             }
         }
         // On a low screen the record goes above a smaller picture, so that the achievements have a whole line.
@@ -152,7 +166,7 @@ fun OutcomeOverlay(
         val record: @Composable () -> Unit = {
             if (over?.record == true) {
                 val badge = Modifier.background(Palette.Gold, RoundedCornerShape(14.dp))
-                val text = stringResource(R.string.new_record)
+                val text = stringResource(if (end.day != null) R.string.daily_new_best else R.string.new_record)
                 if (aside) {
                     FittedText(text, Type.Label.copy(color = Tones.Gold.ink), badge.padding(horizontal = 8.dp, vertical = 2.dp))
                 } else {
@@ -167,7 +181,10 @@ fun OutcomeOverlay(
             if (!low && news > 0) NewAchievements(end.newAchievements, brief = false)
             BodyText(
                 when {
+                    over == null && end.day != null ->
+                        stringResource(R.string.daily_won_text, maxOf(goal ?: 0, end.largest).toString(), end.streak)
                     over == null -> stringResource(R.string.won_text, maxOf(goal ?: 0, end.largest).toString())
+                    over.completed -> stringResource(R.string.daily_over_text, end.streak)
                     over.timeUp -> stringResource(R.string.over_time_text)
                     id == ModeId.SHOOTER -> stringResource(R.string.over_shooter_text, end.status.current.toString())
                     else -> stringResource(R.string.over_text)
@@ -217,8 +234,11 @@ fun OutcomeOverlay(
             words()
         }
     }
-    if (outcome != null && (over == null || over.record)) Confetti()
+    if (outcome != null && (over == null || over.isGood)) Confetti()
 }
+
+/** What [GameUi.best] is: the challenge has a new one every day. */
+val GameUi.bestName: Int get() = if (day != null) R.string.daily_best else R.string.best
 
 @Composable
 fun describeAchievements(achievements: List<Achievement>): String =

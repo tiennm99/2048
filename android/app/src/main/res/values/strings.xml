@@ -24,6 +24,28 @@
     <string name="home_best">Kỷ lục %1$s</string>
     <string name="home_no_best">Chưa có kỷ lục</string>
 
+    <!-- Daily challenge -->
+    <string name="daily">Thử thách mỗi ngày</string>
+    <string name="daily_today">Thử thách hôm\u00A0nay</string>
+    <string name="daily_date">Thử thách %1$s</string>
+    <string name="daily_detail">%1$s · tạo khối\u00A0%2$s</string>
+    <string name="daily_open">Chưa hoàn thành</string>
+    <string name="daily_done">Đã hoàn thành</string>
+    <string name="daily_streak">Chuỗi %1$d ngày</string>
+    <string name="daily_best">Cao nhất</string>
+    <string name="daily_best_score">Cao nhất %1$s</string>
+    <string name="daily_new_best">Vượt điểm cũ!</string>
+    <string name="daily_play_today">Chơi hôm nay</string>
+    <string name="daily_other_title">Còn ván ngày %1$s</string>
+    <string name="daily_other_text">Ván này đang có %1$s điểm và sẽ mất nếu bạn chuyển sang thử thách hôm nay. Nếu chơi tiếp, ván vẫn được tính cho ngày %2$s.</string>
+    <string name="daily_confirm_new_text">Bàn chơi và %1$s điểm sẽ mất, nhưng điểm cao nhất trong ngày vẫn được giữ. Ván mới lặp lại đúng thử thách này từ đầu.</string>
+    <string name="daily_won_title">Hoàn thành!</string>
+    <string name="daily_won_text">Bạn đã tạo được khối %1$s. Chuỗi hiện tại: %2$d ngày. Bạn vẫn có thể chơi tiếp để ghi thêm điểm.</string>
+    <string name="daily_over_text">Không còn nước đi nào. Chuỗi hiện tại: %1$d ngày.</string>
+    <string name="daily_rules">Mỗi ngày có một ván riêng, giống nhau cho mọi người chơi. Tạo được khối %1$s là hoàn thành. Bạn có thể chơi lại bao nhiêu lần tuỳ thích, điểm cao nhất trong ngày được giữ lại. Thử thách không có Hoàn tác.</string>
+    <string name="daily_rules_streak_title">Chuỗi ngày</string>
+    <string name="daily_rules_streak">Hoàn thành nhiều ngày liên tiếp để nối dài chuỗi. Ván bắt đầu ngày nào thì tính cho ngày đó, kể cả khi bạn chơi qua nửa đêm.</string>
+
     <!-- Game -->
     <string name="back">Về màn hình chính</string>
     <string name="rules">Cách chơi</string>
@@ -123,10 +145,14 @@
     <string name="stats_open">Thống kê và thành tích</string>
     <string name="stats_title">Hành trình</string>
     <string name="stats">Thống kê</string>
-    <string name="stats_total">Tất cả chế độ</string>
+    <string name="stats_total">Tổng cộng</string>
     <string name="stats_played">Số ván đã chơi</string>
     <string name="stats_won">Số ván thắng</string>
     <string name="stats_share">Tỉ lệ thắng</string>
+    <string name="stats_days_done">Số ngày hoàn thành</string>
+    <string name="stats_streak">Chuỗi hiện tại</string>
+    <string name="stats_streak_longest">Chuỗi dài nhất</string>
+    <string name="stats_days">%1$s ngày</string>
     <string name="stats_none_spoken">chưa có</string>
 
     <!-- Achievements. Their names also have to fit into the notice above the board. -->
@@ -171,7 +197,7 @@
     <string name="settings_motion_off">Tắt</string>
     <string name="settings_wipe">Xoá mọi dữ liệu</string>
     <string name="settings_wipe_title">Xoá mọi dữ liệu?</string>
-    <string name="settings_wipe_text">Mọi ván đang chơi, kỷ lục, thống kê, thành tích và cài đặt sẽ mất. Không thể lấy lại.</string>
+    <string name="settings_wipe_text">Mọi ván đang chơi, kỷ lục, thống kê, thành tích, chuỗi thử thách và cài đặt sẽ mất. Không thể lấy lại.</string>
     <string name="settings_wipe_yes">Xoá hết</string>
     <string name="settings_wipe_no">Giữ lại</string>
     <string name="settings_close">Xong</string>

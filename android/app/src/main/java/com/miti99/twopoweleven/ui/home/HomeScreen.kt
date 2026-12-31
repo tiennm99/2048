@@ -55,9 +55,18 @@ import com.miti99.twopoweleven.ui.theme.accent
 
 private val GAP = 14.dp
 
-/** All modes, and the way back into the last unfinished game. */
+/** All modes, the challenge of the day, and the way back into the last unfinished game. */
 @Composable
-fun HomeScreen(overview: Overview?, scroll: ScrollState, onOpen: (ModeId) -> Unit, onStats: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(
+    overview: Overview?,
+    today: Long,
+    scroll: ScrollState,
+    onOpen: (ModeId) -> Unit,
+    onDaily: () -> Unit,
+    onStats: () -> Unit,
+    onSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val columns = if (maxWidth < 560.dp) 2 else 3
         Column(
@@ -86,6 +95,7 @@ fun HomeScreen(overview: Overview?, scroll: ScrollState, onOpen: (ModeId) -> Uni
             if (last != null) {
                 ContinueButton(last, overview.modes.getValue(last), onClick = { onOpen(last) })
             }
+            DailyCard(today, overview?.daily, onDaily)
             ModeId.entries.chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(GAP), modifier = Modifier.height(IntrinsicSize.Max)) {
                     row.forEach { mode ->

@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import com.miti99.twopoweleven.R
 import com.miti99.twopoweleven.game.CellShape
 import com.miti99.twopoweleven.game.ModeId
-import com.miti99.twopoweleven.game.Modes
 import com.miti99.twopoweleven.ui.common.Icon
 import com.miti99.twopoweleven.ui.common.Overlay
 import com.miti99.twopoweleven.ui.common.TextButton
@@ -43,7 +42,7 @@ private val SHAPE = RoundedCornerShape(18.dp)
 
 /** How a mode is played, with examples made of real tiles. [first] is the visit that opens it by itself. */
 @Composable
-fun RulesOverlay(id: ModeId, visible: Boolean, first: Boolean, onClose: () -> Unit) {
+fun RulesOverlay(id: ModeId, goal: Long?, daily: Boolean, visible: Boolean, first: Boolean, onClose: () -> Unit) {
     // The label must not change while the card goes away.
     val label = remember(visible) { if (first) R.string.rules_start else R.string.settings_close }
     Overlay(
@@ -52,14 +51,20 @@ fun RulesOverlay(id: ModeId, visible: Boolean, first: Boolean, onClose: () -> Un
         onDismiss = onClose,
         actions = { TextButton(stringResource(label), onClose, Modifier.fillMaxWidth(), Tones.Gold) },
     ) {
-        if (id == ModeId.SHOOTER) ShooterRules() else SlideRules(id)
+        if (daily) DailyRules(goal)
+        if (id == ModeId.SHOOTER) ShooterRules(goal) else SlideRules(id, goal)
     }
 }
 
 @Composable
-private fun SlideRules(id: ModeId) {
+private fun DailyRules(goal: Long?) {
+    Rule(R.string.daily, stringResource(R.string.daily_rules, goal.toString())) { Icon(R.drawable.ic_trophy, Palette.Gold, 44.dp) }
+    Rule(R.string.daily_rules_streak_title, stringResource(R.string.daily_rules_streak)) { Icon(R.drawable.ic_streak, Palette.Gold, 44.dp) }
+}
+
+@Composable
+private fun SlideRules(id: ModeId, goal: Long?) {
     val shape = if (id == ModeId.HEX) CellShape.HEX else CellShape.SQUARE
-    val goal = Modes.of(id).goal
     when (id) {
         ModeId.HEX -> Rule(R.string.rules_hex_title, stringResource(R.string.rules_hex)) { SixWays() }
         ModeId.CUBE -> {
@@ -93,7 +98,7 @@ private fun SlideRules(id: ModeId) {
 }
 
 @Composable
-private fun ShooterRules() {
+private fun ShooterRules(goal: Long?) {
     Rule(R.string.rules_shoot_title, stringResource(R.string.rules_shoot)) {
         Grid(3, 4, listOf(Spot(1, 0, 4), Spot(1, 3, 4)))
         Arrow()
@@ -123,7 +128,7 @@ private fun ShooterRules() {
         Tiles(CellShape.SQUARE, 2)
         Icon(R.drawable.ic_close, Palette.Alert, 26.dp)
     }
-    val goal = Modes.of(ModeId.SHOOTER).goal ?: return
+    if (goal == null) return
     Rule(R.string.rules_goal_title, stringResource(R.string.rules_shoot_goal, goal.toString())) {
         Tiles(CellShape.SQUARE, goal, size = 54.dp)
     }

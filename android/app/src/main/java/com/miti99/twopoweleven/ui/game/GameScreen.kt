@@ -52,6 +52,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.miti99.twopoweleven.R
 import com.miti99.twopoweleven.data.Achievement
 import com.miti99.twopoweleven.data.GamesRepository
+import com.miti99.twopoweleven.data.Slot
 import com.miti99.twopoweleven.feedback.Sound
 import com.miti99.twopoweleven.feedback.mergeSound
 import com.miti99.twopoweleven.game.Action
@@ -62,12 +63,15 @@ import com.miti99.twopoweleven.game.Modes
 import com.miti99.twopoweleven.play.GameUi
 import com.miti99.twopoweleven.play.GameViewModel
 import com.miti99.twopoweleven.play.Outcome
+import com.miti99.twopoweleven.play.dateText
 import com.miti99.twopoweleven.play.groupDigits
 import com.miti99.twopoweleven.ui.common.IconButton
 import com.miti99.twopoweleven.ui.common.LocalFeedback
 import com.miti99.twopoweleven.ui.common.TextButton
 import com.miti99.twopoweleven.ui.common.Tones
 import com.miti99.twopoweleven.ui.common.coveredBy
+import com.miti99.twopoweleven.ui.common.rememberToday
+import com.miti99.twopoweleven.ui.home.ConfirmToday
 import com.miti99.twopoweleven.ui.label
 import com.miti99.twopoweleven.ui.rules.RulesOverlay
 import com.miti99.twopoweleven.ui.texts
@@ -96,27 +100,31 @@ private const val NOTICE_MILLIS = 4_000L
 private const val UNCOVER_MILLIS = 300L
 
 /**
- * One mode being played.
+ * One mode being played, or the challenge of a day.
  *
+ * @param onToday Opens the challenge of today in place of an earlier one.
  * @param generation Grows when all data is deleted, which calls for new state.
  * @param covered Whether something else lies on top of the screen.
  * @param onBackGesture Follows a back gesture from 0 to 1; null when it is called off.
  */
 @Composable
 fun GameScreen(
-    id: ModeId,
+    slot: Slot,
     games: GamesRepository,
     generation: Int,
     covered: Boolean,
     onHome: () -> Unit,
+    onToday: () -> Unit,
     onBackGesture: (Float?) -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val id = slot.mode
     val mode = Modes.of(id)
+    val challenge = (slot as? Slot.Daily)?.challenge
     val model = viewModel<GameViewModel>(
-        key = "${id.key}/$generation",
-        factory = viewModelFactory { initializer { GameViewModel(mode, games, SystemClock::elapsedRealtime) } },
+        key = "${slot.id}/$generation",
+        factory = viewModelFactory { initializer { GameViewModel(mode, games, SystemClock::elapsedRealtime, daily = challenge) } },
     )
     val ui by model.ui.collectAsStateWithLifecycle()
     val feedback = LocalFeedback.current
@@ -160,7 +168,7 @@ fun GameScreen(
         snapshotFlow { coveredNow }.first { !it }
         showOutcome = true
         val over = ui.outcome as? Outcome.Over
-        if (over == null || over.record) {
+        if (over == null || over.isGood) {
             feedback.sounds.play(Sound.WIN)
             feedback.haptics.win()
         } else {
@@ -183,6 +191,12 @@ fun GameScreen(
     val attended = resumed && !covered && !dialog
     // Counted, because a pause can be too short for the screen to be composed in between.
     LaunchedEffect(model, attended, resumes) { model.setAttended(attended) }
+
+    LaunchedEffect(model, ui.expired) {
+        if (!ui.expired) return@LaunchedEffect
+        model.dismissExpired()
+        onToday()
+    }
 
     fun act(action: Action) {
         if (!ui.ready || dialog || covered) return
@@ -246,7 +260,7 @@ fun GameScreen(
                     told != null -> describeAchievements(listOf(told))
                     else -> null
                 }
-                Header(id, mode, notice, onBack = ::home, onRules = { showRules = true }, onSettings = onSettings)
+                Header(id, model.goal, challenge?.day, notice, onBack = ::home, onRules = { showRules = true }, onSettings = onSettings)
             },
             clock = mode.clockMillis?.let {
                 {
@@ -263,17 +277,37 @@ fun GameScreen(
     }
 
     // Under the settings they would take the back gesture away from them, unseen.
-    RulesOverlay(id, rules && !covered, first = ui.rulesUnseen) {
+    RulesOverlay(id, model.goal, challenge != null, rules && !covered, first = ui.rulesUnseen) {
         showRules = false
         model.markRulesSeen()
     }
+    // Midnight can pass while a dialog is open.
+    val today = rememberToday()
+    val outdated = remember(model, askNew, showOutcome, resumes, today) { model.outdated }
+    if (challenge != null) {
+        ConfirmToday(
+            visible = askNew && outdated && !covered,
+            day = challenge.day,
+            score = ui.score,
+            onDismiss = { askNew = false },
+            onKeep = { askNew = false },
+            onToday = {
+                askNew = false
+                model.newGame()
+            },
+        )
+    }
     ConfirmNewGame(
-        visible = askNew && !covered,
+        visible = askNew && !outdated && !covered,
         score = ui.score,
+        daily = challenge != null,
         onKeep = { askNew = false },
         onNew = {
-            askNew = false
-            model.newGame()
+            // The card still takes taps while the question about the new day replaces it.
+            if (!model.outdated) {
+                askNew = false
+                model.newGame()
+            }
         },
     )
     // The result has named them, so they are not told again after it.
@@ -281,7 +315,7 @@ fun GameScreen(
     OutcomeOverlay(
         outcome = ui.outcome.takeIf { showOutcome && !rules && !askNew && !covered },
         id = id,
-        goal = mode.goal,
+        goal = model.goal,
         ui = ui,
         onDismiss = model::dismissOutcome,
         // The card still takes taps while it goes away, and a second one must not take back another move.
@@ -299,6 +333,7 @@ fun GameScreen(
             dismissTold()
             home()
         },
+        outdated = outdated,
     )
 }
 
@@ -353,18 +388,22 @@ private fun GameLayout(
 @Composable
 private fun Header(
     id: ModeId,
-    mode: GameMode,
+    goal: Long?,
+    day: Long?,
     notice: String?,
     onBack: () -> Unit,
     onRules: () -> Unit,
     onSettings: () -> Unit,
 ) {
-    val goal = mode.goal
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(R.drawable.ic_back, stringResource(R.string.back), onBack)
         Box(Modifier.weight(1f)) {
             Column {
-                FittedText(stringResource(id.texts.name), Type.Title, Modifier.semantics { heading() })
+                FittedText(
+                    if (day != null) stringResource(R.string.daily_date, dateText(day)) else stringResource(id.texts.name),
+                    Type.Title,
+                    Modifier.semantics { heading() },
+                )
                 FittedText(
                     if (goal != null) stringResource(R.string.goal, goal.toString()) else stringResource(R.string.goal_score),
                     Type.Small.copy(color = Palette.Muted),
@@ -382,7 +421,7 @@ private fun Header(
 private fun Scores(ui: GameUi, onUndo: (() -> Unit)?, onNew: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         ScorePanel(stringResource(R.string.score), ui.score, Modifier.weight(1f).testTag("score"), move = ui.move)
-        ScorePanel(stringResource(R.string.best), ui.best, Modifier.weight(1f), color = Palette.Gold)
+        ScorePanel(stringResource(ui.bestName), ui.best, Modifier.weight(1f), color = Palette.Gold)
         ui.status.next?.let { NextPanel(it, Modifier.weight(1f)) }
         if (onUndo != null) {
             IconButton(R.drawable.ic_undo, stringResource(R.string.undo), onUndo, tone = Tones.Violet, enabled = ui.canUndo)

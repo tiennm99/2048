@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.miti99.twopoweleven.R
 import com.miti99.twopoweleven.data.Achievement
+import com.miti99.twopoweleven.data.DailyProgress
 import com.miti99.twopoweleven.data.Overview
 import com.miti99.twopoweleven.data.Progress
 import com.miti99.twopoweleven.game.ModeId
@@ -80,9 +81,9 @@ private val ROW = RoundedCornerShape(18.dp)
 private val PICTURE = 46.dp
 private val GAP = 12.dp
 
-/** The statistics of every mode, and the achievements on a second page. Lies on top of home. */
+/** The statistics of every mode and of the daily challenge, and the achievements on a second page. Lies on top of home. */
 @Composable
-fun StatsScreen(visible: Boolean, overview: Overview?, onClose: () -> Unit) {
+fun StatsScreen(visible: Boolean, overview: Overview?, today: Long, onClose: () -> Unit) {
     BackHandler(visible, onClose)
     AnimatedVisibility(visible, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
         val title = stringResource(R.string.stats_title)
@@ -122,7 +123,7 @@ fun StatsScreen(visible: Boolean, overview: Overview?, onClose: () -> Unit) {
                         when {
                             overview == null -> Unit
                             showAchievements -> Achievements(overview, columns)
-                            else -> Statistics(overview, columns)
+                            else -> Statistics(overview, today, columns)
                         }
                     }
                 }
@@ -132,8 +133,9 @@ fun StatsScreen(visible: Boolean, overview: Overview?, onClose: () -> Unit) {
 }
 
 @Composable
-private fun Statistics(overview: Overview, columns: Int) {
+private fun Statistics(overview: Overview, today: Long, columns: Int) {
     Totals(overview, columns)
+    DailyStats(overview.daily, today, columns)
     ModeId.entries.chunked(columns).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
             row.forEach { ModeStats(it, overview.modes.getValue(it), Modifier.weight(1f)) }
@@ -193,16 +195,37 @@ private fun Pages(achievements: Boolean, modifier: Modifier, onChange: (Boolean)
 
 @Composable
 private fun Totals(overview: Overview, columns: Int) {
-    val modes = overview.modes.values
+    val games = overview.modes.values + overview.daily.progress
     StatsCard(
         testTag = "stats-total",
         inRow = 2 * columns,
         header = { BasicText(stringResource(R.string.stats_total), style = Type.Label, modifier = Modifier.semantics { heading() }) },
         cells = listOf(
-            R.string.stats_played to groupDigits(modes.sumOf { it.played }),
-            R.string.stats_won to groupDigits(modes.sumOf { it.won }),
-            R.string.largest to tile(modes.maxOf { it.largest }),
+            R.string.stats_played to groupDigits(games.sumOf { it.played }),
+            R.string.stats_won to groupDigits(games.sumOf { it.won }),
+            R.string.largest to tile(games.maxOf { it.largest }),
             R.string.achievements to "${overview.achievements.size}/${Achievement.entries.size}",
+        ),
+    )
+}
+
+@Composable
+private fun DailyStats(daily: DailyProgress, today: Long, columns: Int) {
+    val progress = daily.progress
+    StatsCard(
+        testTag = "stats-daily",
+        inRow = if (columns == 1) 2 else 3,
+        header = {
+            Icon(R.drawable.ic_streak, Palette.Gold, 26.dp)
+            BasicText(stringResource(R.string.daily), style = Type.Label, modifier = Modifier.weight(1f).semantics { heading() })
+        },
+        cells = listOf(
+            R.string.stats_played to groupDigits(progress.played),
+            R.string.stats_share to shareText(progress.won, progress.played),
+            R.string.stats_streak to stringResource(R.string.stats_days, groupDigits(daily.done.streak(today))),
+            R.string.stats_streak_longest to stringResource(R.string.stats_days, groupDigits(daily.done.longest)),
+            R.string.stats_days_done to groupDigits(daily.done.count),
+            R.string.largest to tile(progress.largest),
         ),
     )
 }

@@ -2,8 +2,13 @@
 
 The Android app of 2048, named "2^11: The Doubling Multiverse" in English: a native app in Kotlin and Jetpack Compose with
 six modes of the web version. The interface is in Vietnamese. It works offline, asks for no network permission, and keeps
-games, records, statistics and achievements on the device. Up to 5 moves can be taken back, except in the mode with a
-clock; a game in which that was done sets no record and earns no achievement from then on.
+games, records, statistics, achievements and the days of the daily challenge on the device. Up to 5 moves can be taken
+back, except in the mode with a clock and in the daily challenge; a game in which that was done sets no record and earns
+no achievement from then on.
+
+The daily challenge is one game a day, the same for everyone: the date gives the mode (`classic-4x4`, `hex-19`, `cube-27`
+and `shooter` in turn) and the seed, see `game/.../Daily.kt`. A 512 tile completes it and days in a row make a streak. It
+has its own saved game and no undo, and sets no record of its mode.
 
 | Mode | Id, shared with the web version | Goal |
 | --- | --- | --- |
