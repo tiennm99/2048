@@ -2,9 +2,12 @@ package com.miti99.twopoweleven.ui.game
 
 import android.graphics.Paint
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +51,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
@@ -60,6 +64,7 @@ import com.miti99.twopoweleven.play.groupDigits
 import com.miti99.twopoweleven.ui.common.Icon
 import com.miti99.twopoweleven.ui.common.LocalFeedback
 import com.miti99.twopoweleven.ui.common.TileImage
+import com.miti99.twopoweleven.ui.common.Tones
 import com.miti99.twopoweleven.ui.theme.LocalReducedMotion
 import com.miti99.twopoweleven.ui.theme.Palette
 import com.miti99.twopoweleven.ui.theme.Type
@@ -73,7 +78,7 @@ fun ScorePanel(name: String, value: Long, modifier: Modifier = Modifier, color: 
     Box(modifier.background(Palette.Panel, PANEL).border(1.dp, Palette.PanelRim, PANEL).clearAndSetSemantics { contentDescription = spoken }) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp),
         ) {
             FittedText(name, Type.Small.copy(color = Palette.Muted))
             CountingNumber(value, color)
@@ -93,7 +98,7 @@ fun NextPanel(value: Long, modifier: Modifier = Modifier) {
             .background(Palette.Panel, PANEL)
             .border(1.dp, Palette.PanelRim, PANEL)
             .clearAndSetSemantics { contentDescription = "$name $value" }
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .padding(horizontal = 2.dp, vertical = 2.dp),
     ) {
         FittedText(name, Type.Small.copy(color = Palette.Muted))
         TileImage(value, size)
@@ -107,7 +112,7 @@ fun FittedText(text: String, style: TextStyle, modifier: Modifier = Modifier) {
         text,
         style = style,
         maxLines = 1,
-        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = .5.sp),
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize, stepSize = .5.sp),
         modifier = modifier,
     )
 }
@@ -158,6 +163,8 @@ private fun FloatingGain(move: Move, modifier: Modifier) {
     // The last move that scored. Any other must not cut the fade short, or the text would stay.
     val scored = remember { arrayOfNulls<Move>(1) }
     if (move.gained > 0) scored[0] = move
+    // Points that were taken back must not go on rising.
+    if (move.undone) scored[0] = null
     val shown = scored[0]
     LaunchedEffect(shown?.id) {
         if (shown == null) return@LaunchedEffect
@@ -170,7 +177,7 @@ private fun FloatingGain(move: Move, modifier: Modifier) {
         maxLines = 1,
         softWrap = false,
         modifier = modifier.padding(end = 8.dp).graphicsLayer {
-            alpha = ((1 - time.value) * 2).coerceIn(0f, 1f)
+            alpha = if (shown == null) 0f else ((1 - time.value) * 2).coerceIn(0f, 1f)
             translationY = -time.value * 22.dp.toPx()
         },
     )
@@ -226,6 +233,24 @@ fun ClockBar(timeLeft: State<Long?>, total: Long, ticking: Boolean, modifier: Mo
                     liveRegion = LiveRegionMode.Assertive
                     contentDescription = warning
                 },
+            )
+        }
+    }
+}
+
+/** A short text that covers a place for a while and gets smaller to fit into it. */
+@Composable
+fun Notice(text: String, visible: Boolean, modifier: Modifier = Modifier) {
+    AnimatedVisibility(visible, modifier, enter = fadeIn(tween(160)), exit = fadeOut(tween(240))) {
+        Box(
+            Modifier.fillMaxSize().background(Palette.Gold, PANEL).padding(horizontal = 8.dp, vertical = 2.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                text,
+                style = Type.Small.copy(color = Tones.Gold.ink, textAlign = TextAlign.Center),
+                maxLines = 2,
+                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = Type.Small.fontSize, stepSize = .5.sp),
             )
         }
     }

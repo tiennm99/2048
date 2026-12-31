@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,6 +42,9 @@ import com.miti99.twopoweleven.ui.common.Tones
 import com.miti99.twopoweleven.ui.theme.LocalReducedMotion
 import com.miti99.twopoweleven.ui.theme.Palette
 import com.miti99.twopoweleven.ui.theme.Type
+
+/** From this width of the screen in dp on, a dialog is as wide as it gets. */
+private const val FULL_CARD = 472
 
 @Composable
 fun ConfirmNewGame(visible: Boolean, score: Long, onKeep: () -> Unit, onNew: () -> Unit) {
@@ -67,6 +71,7 @@ fun OutcomeOverlay(
     goal: Long?,
     ui: GameUi,
     onDismiss: () -> Unit,
+    onUndo: () -> Unit,
     onNew: () -> Unit,
     onHome: () -> Unit,
 ) {
@@ -84,6 +89,9 @@ fun OutcomeOverlay(
         id == ModeId.SHOOTER -> R.string.over_shooter_title
         else -> R.string.over_title
     }
+    val room = LocalConfiguration.current.screenHeightDp
+    val low = room < 480
+    val fontScale = LocalDensity.current.fontScale
     Overlay(
         visible = outcome != null,
         title = stringResource(title),
@@ -96,14 +104,37 @@ fun OutcomeOverlay(
                     { TextButton(stringResource(R.string.keep_playing), onDismiss, it, Tones.Gold) },
                 )
             } else {
-                ButtonPair(
-                    { TextButton(stringResource(R.string.other_mode), onHome, it) },
-                    { TextButton(stringResource(R.string.play_again), onNew, it, Tones.Gold) },
-                )
+                // Three in a row leave a low screen more room for the result, where their texts fit.
+                val tight = low && end.canUndo && LocalConfiguration.current.screenWidthDp >= FULL_CARD && fontScale <= 1.8f
+                val undo: @Composable (Modifier) -> Unit = {
+                    TextButton(stringResource(R.string.undo), onUndo, it, Tones.Violet, icon = R.drawable.ic_undo, oneLine = tight)
+                }
+                val home: @Composable (Modifier) -> Unit = {
+                    TextButton(stringResource(R.string.other_mode), onHome, it, oneLine = tight)
+                }
+                val again: @Composable (Modifier) -> Unit = {
+                    TextButton(stringResource(R.string.play_again), onNew, it, Tones.Gold, oneLine = tight)
+                }
+                if (tight) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        listOf(undo, home, again).forEach { it(Modifier.weight(1f)) }
+                    }
+                } else {
+                    if (end.canUndo) undo(Modifier.fillMaxWidth())
+                    ButtonPair(home, again)
+                }
             }
         },
     ) {
         val picture = if (over == null || over.record) R.drawable.trophy else R.drawable.game_over
+        // The third button and larger text need room. The picture gives up some, and the score comes before the sentence.
+        val cramped = end.canUndo && (low || room < 440 + 190 * fontScale)
+        val scores: @Composable () -> Unit = {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                ScorePanel(stringResource(R.string.score), end.score, Modifier.weight(1f))
+                ScorePanel(stringResource(R.string.best), end.best, Modifier.weight(1f), color = Palette.Gold)
+            }
+        }
         val words: @Composable () -> Unit = {
             if (over?.record == true) {
                 BasicText(
@@ -114,6 +145,7 @@ fun OutcomeOverlay(
                         .padding(horizontal = 16.dp, vertical = 3.dp),
                 )
             }
+            if (cramped) scores()
             BodyText(
                 when {
                     over == null -> stringResource(R.string.won_text, maxOf(goal ?: 0, end.largest).toString())
@@ -122,13 +154,8 @@ fun OutcomeOverlay(
                     else -> stringResource(R.string.over_text)
                 },
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                ScorePanel(stringResource(R.string.score), end.score, Modifier.weight(1f))
-                ScorePanel(stringResource(R.string.best), end.best, Modifier.weight(1f), color = Palette.Gold)
-            }
+            if (!cramped) scores()
         }
-        val room = LocalConfiguration.current.screenHeightDp
-        val low = room < 480
         val largest: @Composable () -> Unit = {
             if (over != null && end.largest > 0) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -155,8 +182,13 @@ fun OutcomeOverlay(
                 ) { words() }
             }
         } else {
+            val size = when {
+                cramped -> 64.dp
+                room < 640 -> 100.dp
+                else -> 128.dp
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                BouncingPicture(picture, Modifier.size(if (room < 640) 100.dp else 128.dp))
+                BouncingPicture(picture, Modifier.size(size))
                 largest()
             }
             words()

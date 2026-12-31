@@ -1,12 +1,15 @@
 # Roadmap
 
 Planned work on the [Android app](android/README.md), in order. Everything except the last item works offline, without a
-server and without the network permission. Remove an item once it is released.
+server and without the network permission. Items keep their
+numbers. Remove an item once it is released.
+
+## Done, not released yet
+
+- **Undo.** Takes back up to 5 moves, except in `time-rush`. A game that used it sets no record from then on.
 
 ## Next
 
-1. **Undo.** Keep the last few states of a game. Off in `time-rush` and in the daily challenge; a game that used undo
-   sets no record.
 2. **Statistics and achievements.** Games played, share of games won and largest tile for every mode. Counting starts
    with the version that adds it, because only the best score is saved today.
 3. **Daily challenge and streak.** The seed comes from the date, so everyone gets the same game. It has its own saved

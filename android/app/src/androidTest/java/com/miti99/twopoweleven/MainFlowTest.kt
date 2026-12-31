@@ -2,7 +2,9 @@ package com.miti99.twopoweleven
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -129,6 +131,89 @@ class MainFlowTest {
         compose.onNodeWithText("Bắt đầu ván mới").performClick()
         compose.waitForIdle()
         compose.onNode(hasContentDescription("Điểm 0")).assertExists()
+    }
+
+    @Test
+    fun undoBringsTheBoardBack() {
+        openMode(ModeId.CLASSIC)
+        val before = board()
+        compose.onNodeWithContentDescription("Hoàn tác").assertIsNotEnabled()
+        for (swipe in listOf<TouchInjectionScope.() -> Unit>({ swipeLeft() }, { swipeUp() }, { swipeRight() }, { swipeDown() })) {
+            if (board() == before) compose.onNodeWithTag("board").performTouchInput(swipe)
+            compose.waitForIdle()
+        }
+        val after = board()
+        assertNotEquals(before, after)
+        compose.onNodeWithContentDescription("Hoàn tác").performClick()
+        compose.waitForIdle()
+        assertEquals(before, board())
+        compose.onNodeWithContentDescription("Hoàn tác").assertIsNotEnabled()
+    }
+
+    /** Puts a game on the disk that one slide to the left ends: it fills the last cell with a tile that fits nowhere. */
+    private fun saveOneSlideFromTheEnd(history: List<String> = emptyList()) {
+        val rows = listOf(listOf(0, 8, 16, 32), listOf(16, 32, 64, 128), listOf(32, 64, 128, 256), listOf(64, 128, 256, 512))
+        val tiles = rows.flatMapIndexed { y, row ->
+            row.mapIndexedNotNull { x, value -> if (value == 0) null else """{"key":${y * 4 + x},"cell":"$x,$y","value":$value}""" }
+        }
+        app.games.save(ModeId.CLASSIC, playing = true, score = 100, bestBefore = 100, best = 100, history = { history }) {
+            """{"mode":"classic-4x4","score":100,"rng":1,"nextId":16,"won":false,"over":false,"moves":9,"tiles":[${tiles.joinToString(",")}]}"""
+        }
+        app.games.markRulesSeen(ModeId.CLASSIC)
+    }
+
+    @Test
+    fun undoFromTheResultGoesOnWithTheGame() {
+        saveOneSlideFromTheEnd()
+        openMode(ModeId.CLASSIC, rules = false)
+        val before = board()
+        compose.onNodeWithTag("board").performTouchInput { swipeLeft() }
+        compose.waitUntil(5_000) { count("Hết ván!") == 1 }
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithText("Hoàn tác").performClick()
+        compose.waitUntil(2_000) { count("Hết ván!") == 0 }
+        assertEquals(before, board())
+        compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription("Đã hoàn tác", substring = true)).fetchSemanticsNodes().size == 1 }
+    }
+
+    @Test
+    fun aDoubleTapOnUndoInTheResultTakesBackOneMove() {
+        saveOneSlideFromTheEnd(
+            listOf(
+                """{"mode":"classic-4x4","score":96,"rng":1,"nextId":3,"won":false,"over":false,"moves":8,"tiles":[""" +
+                    """{"key":1,"cell":"0,0","value":2},{"key":2,"cell":"1,0","value":4}]}""",
+            ),
+        )
+        openMode(ModeId.CLASSIC, rules = false)
+        val before = board()
+        compose.onNodeWithTag("board").performTouchInput { swipeLeft() }
+        compose.waitUntil(5_000) { count("Hết ván!") == 1 }
+        compose.mainClock.advanceTimeBy(600)
+        compose.mainClock.autoAdvance = false
+        val undo = compose.onNodeWithText("Hoàn tác")
+        undo.performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(48)
+        undo.performTouchInput { click() }
+        compose.mainClock.autoAdvance = true
+        compose.waitUntil(2_000) { count("Hết ván!") == 0 }
+        assertEquals(before, board())
+    }
+
+    @Test
+    fun theLostRecordIsSaidOnce() {
+        openMode(ModeId.CLASSIC)
+        repeat(2) { swipeAround() }
+        compose.mainClock.autoAdvance = false
+        fun said(text: String) = compose.onAllNodes(hasContentDescription(text, substring = true)).fetchSemanticsNodes().size
+        val undo = compose.onNodeWithContentDescription("Hoàn tác")
+        undo.performClick()
+        compose.mainClock.advanceTimeBy(600)
+        assertEquals(1, said("Đã hoàn tác lượt vừa rồi. Ván này không tính kỷ\u00A0lục nữa."))
+        undo.performClick()
+        compose.mainClock.advanceTimeBy(600)
+        assertEquals("the text is still shown", 1, count("Ván này không tính kỷ\u00A0lục nữa."))
+        assertEquals(1, said("Đã hoàn tác lượt vừa rồi."))
+        assertEquals(0, said("Ván này không tính kỷ\u00A0lục nữa."))
     }
 
     @Test

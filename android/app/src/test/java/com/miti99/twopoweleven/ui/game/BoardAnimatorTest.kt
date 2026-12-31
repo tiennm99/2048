@@ -75,6 +75,22 @@ class BoardAnimatorTest {
     }
 
     @Test
+    fun anotherBoardEndsWhatWasStillMoving() = test(ModeId.CLASSIC) { animator ->
+        animator.show(two, Status(), fresh = false)
+        animator.play(merge, Status())
+        pass(50)
+        animator.show(two, Status(), fresh = false)
+        assertTrue(animator.settled)
+        pass(500)
+        assertEquals("the points of the move never land", 0, landed.size)
+        // The same turn starts from the earlier board again.
+        animator.play(merge, Status())
+        pass(300)
+        assertTrue(animator.settled)
+        assertEquals(listOf(listOf(4L) to 0), landed)
+    }
+
+    @Test
     fun aChainOfTheShooterPlaysStepByStep() = test(ModeId.SHOOTER) { animator ->
         animator.show(listOf(TileView(1, "0,0", 8), TileView(2, "0,1", 4)), Status(current = 4, currentKey = 3), fresh = false)
         val chain = listOf(

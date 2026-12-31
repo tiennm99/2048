@@ -28,6 +28,8 @@
     <string name="back">Về màn hình chính</string>
     <string name="rules">Cách chơi</string>
     <string name="new_game">Ván mới</string>
+    <string name="undo">Hoàn tác</string>
+    <string name="record_off">Ván này không tính kỷ\u00A0lục nữa.</string>
     <string name="settings">Cài đặt</string>
     <string name="score">Điểm</string>
     <string name="best">Kỷ lục</string>
@@ -55,6 +57,7 @@
     <string name="spoken_added">Khối mới: %1$s.</string>
     <string name="spoken_blocked">Không khối nào di chuyển được.</string>
     <string name="spoken_lane_full">Làn này đã đầy.</string>
+    <string name="spoken_undone">Đã hoàn tác lượt vừa rồi.</string>
     <string name="slide_left">Trái</string>
     <string name="slide_right">Phải</string>
     <string name="slide_up">Lên</string>

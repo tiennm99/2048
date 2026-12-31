@@ -86,6 +86,13 @@ private val EXCLUSION = 200.dp
 
 /** The rest between the last movement on the board and a dialog about it. */
 private const val OUTCOME_PAUSE_MILLIS = 420L
+private const val NOTICE_MILLIS = 4_000L
+
+/**
+ * A move can be taken back from a dialog, which hides the board from screen readers. They only speak up when a
+ * text changes that they already know, so the board needs this long to be back before anything is said.
+ */
+private const val UNCOVER_MILLIS = 300L
 
 /**
  * One mode being played.
@@ -189,6 +196,19 @@ fun GameScreen(
         animator.play(turn.frames, model.ui.value.status, (action as? Action.Shoot)?.lane)
     }
 
+    fun undo() {
+        if (!ui.ready || rules || askNew || covered) return
+        model.undo()
+        // At once, so that what was still moving never shows up on the earlier board.
+        showBoard(model.ui.value)
+    }
+
+    LaunchedEffect(model, ui.recordNotice) {
+        if (!ui.recordNotice) return@LaunchedEffect
+        delay(NOTICE_MILLIS)
+        model.dismissRecordNotice()
+    }
+
     fun home() {
         model.leave()
         onHome()
@@ -212,7 +232,7 @@ fun GameScreen(
             ui = ui,
             animator = animator,
             header = {
-                Header(id, mode, onBack = ::home, onRules = { showRules = true }, onSettings = onSettings)
+                Header(id, mode, ui.recordNotice, onBack = ::home, onRules = { showRules = true }, onSettings = onSettings)
             },
             clock = mode.clockMillis?.let {
                 {
@@ -220,6 +240,7 @@ fun GameScreen(
                     ClockBar(model.timeLeft.collectAsStateWithLifecycle(), total, attended && ui.inProgress)
                 }
             },
+            onUndo = if (model.hasUndo) ::undo else null,
             onNew = { if (ui.inProgress) askNew = true else model.newGame() },
             onAction = ::act,
             onAim = { lane -> animator.aim(lane.takeUnless { ui.over }, lane in ui.openLanes) },
@@ -247,6 +268,8 @@ fun GameScreen(
         goal = mode.goal,
         ui = ui,
         onDismiss = model::dismissOutcome,
+        // The card still takes taps while it goes away, and a second one must not take back another move.
+        onUndo = { if (model.ui.value.outcome != null) undo() },
         onNew = model::newGame,
         onHome = ::home,
     )
@@ -259,6 +282,7 @@ private fun GameLayout(
     animator: BoardAnimator,
     header: @Composable () -> Unit,
     clock: (@Composable () -> Unit)?,
+    onUndo: (() -> Unit)?,
     onNew: () -> Unit,
     onAction: (Action) -> Unit,
     onAim: (Int?) -> Unit,
@@ -277,7 +301,7 @@ private fun GameLayout(
                     modifier = Modifier.width((this@BoxWithConstraints.maxWidth * .42f).coerceIn(272.dp, 360.dp)).fillMaxHeight(),
                 ) {
                     header()
-                    Scores(ui, onNew)
+                    Scores(ui, onUndo, onNew)
                     clock?.invoke()
                     Controls(mode, ui, onAction)
                 }
@@ -289,7 +313,7 @@ private fun GameLayout(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f).fillMaxWidth().then(swipes).padding(top = 10.dp),
                 ) {
-                    Scores(ui, onNew)
+                    Scores(ui, onUndo, onNew)
                     clock?.invoke()
                     Board(mode, ui, animator, onAction, onAim, Modifier.weight(1f).fillMaxWidth())
                     Controls(mode, ui, onAction)
@@ -300,16 +324,27 @@ private fun GameLayout(
 }
 
 @Composable
-private fun Header(id: ModeId, mode: GameMode, onBack: () -> Unit, onRules: () -> Unit, onSettings: () -> Unit) {
+private fun Header(
+    id: ModeId,
+    mode: GameMode,
+    recordNotice: Boolean,
+    onBack: () -> Unit,
+    onRules: () -> Unit,
+    onSettings: () -> Unit,
+) {
     val goal = mode.goal
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(R.drawable.ic_back, stringResource(R.string.back), onBack)
-        Column(Modifier.weight(1f)) {
-            FittedText(stringResource(id.texts.name), Type.Title, Modifier.semantics { heading() })
-            FittedText(
-                if (goal != null) stringResource(R.string.goal, goal.toString()) else stringResource(R.string.goal_score),
-                Type.Small.copy(color = Palette.Muted),
-            )
+        Box(Modifier.weight(1f)) {
+            Column {
+                FittedText(stringResource(id.texts.name), Type.Title, Modifier.semantics { heading() })
+                FittedText(
+                    if (goal != null) stringResource(R.string.goal, goal.toString()) else stringResource(R.string.goal_score),
+                    Type.Small.copy(color = Palette.Muted),
+                )
+            }
+            // Here it hides neither a tile nor the score, whatever the shape of the screen.
+            Notice(stringResource(R.string.record_off), recordNotice, Modifier.matchParentSize())
         }
         IconButton(R.drawable.ic_help, stringResource(R.string.rules), onRules)
         IconButton(R.drawable.ic_settings, stringResource(R.string.settings), onSettings)
@@ -317,11 +352,14 @@ private fun Header(id: ModeId, mode: GameMode, onBack: () -> Unit, onRules: () -
 }
 
 @Composable
-private fun Scores(ui: GameUi, onNew: () -> Unit) {
+private fun Scores(ui: GameUi, onUndo: (() -> Unit)?, onNew: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         ScorePanel(stringResource(R.string.score), ui.score, Modifier.weight(1f).testTag("score"), move = ui.move)
         ScorePanel(stringResource(R.string.best), ui.best, Modifier.weight(1f), color = Palette.Gold)
-        ui.status.next?.let { NextPanel(it, Modifier.weight(.8f)) }
+        ui.status.next?.let { NextPanel(it, Modifier.weight(1f)) }
+        if (onUndo != null) {
+            IconButton(R.drawable.ic_undo, stringResource(R.string.undo), onUndo, tone = Tones.Violet, enabled = ui.canUndo)
+        }
         IconButton(R.drawable.ic_new_game, stringResource(R.string.new_game), onNew, tone = Tones.Violet)
     }
 }
@@ -373,7 +411,9 @@ private fun Board(
 ) {
     val density = LocalDensity.current
     val board = describeBoard(mode, ui)
-    val news = describeMove(mode, ui)
+    // Whether the notice has been said. A move right after the undo cuts it off, and then says it instead.
+    var noticeSaid by rememberSaveable { mutableStateOf(false) }
+    val news = describeMove(mode, ui, withNotice = ui.recordNotice && !noticeSaid)
     val actions = if (mode.directions.isEmpty()) {
         List(mode.layout.launchCells.size) { stringResource(R.string.shoot_lane, it + 1) to Action.Shoot(it) }
     } else {
@@ -412,10 +452,16 @@ private fun Board(
                     }
                 },
         )
+        var said by remember { mutableStateOf(announcement(news, ui.move.id)) }
+        LaunchedEffect(ui.move.id) {
+            if (ui.move.undone) delay(UNCOVER_MILLIS)
+            said = announcement(news, ui.move.id)
+            noticeSaid = ui.recordNotice
+        }
         Box(
             Modifier.size(1.dp).semantics {
                 liveRegion = LiveRegionMode.Polite
-                contentDescription = announcement(news, ui.move.id)
+                contentDescription = said
             },
         )
     }
@@ -445,11 +491,13 @@ private fun describeBoard(mode: GameMode, ui: GameUi): String {
 
 /** The last move in a few words. The score is left out: it can be read any time and would be said too often. */
 @Composable
-private fun describeMove(mode: GameMode, ui: GameUi): String {
+private fun describeMove(mode: GameMode, ui: GameUi, withNotice: Boolean): String {
     val move = ui.move
-    if (move.refused) return stringResource(if (mode.directions.isEmpty()) R.string.spoken_lane_full else R.string.spoken_blocked)
     val parts = mutableListOf<String>()
+    if (move.refused) parts += stringResource(if (mode.directions.isEmpty()) R.string.spoken_lane_full else R.string.spoken_blocked)
+    if (move.undone) parts += stringResource(R.string.spoken_undone)
     if (move.merged.isNotEmpty()) parts += stringResource(R.string.spoken_merged, move.merged.joinToString())
     if (move.added.isNotEmpty()) parts += stringResource(R.string.spoken_added, move.added.joinToString())
+    if (withNotice) parts += stringResource(R.string.record_off)
     return parts.joinToString(" ")
 }

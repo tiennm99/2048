@@ -24,8 +24,18 @@ import kotlinx.coroutines.launch
  * @property text The saved game, null when there is none.
  * @property known Whether the file could be read. If not, there may be a game that [text] does not tell of.
  * @property bestBefore Record when that game began, so that beating it is still noticed after a restart.
+ * @property history The states before the last moves of that game, the oldest first.
+ * @property usedUndo Whether a move of that game was ever taken back.
  */
-data class Saved(val text: String?, val bestBefore: Long, val best: Long, val rulesSeen: Boolean, val known: Boolean = true)
+data class Saved(
+    val text: String?,
+    val bestBefore: Long,
+    val best: Long,
+    val rulesSeen: Boolean,
+    val known: Boolean = true,
+    val history: List<String> = emptyList(),
+    val usedUndo: Boolean = false,
+)
 
 /** How far the player got in a mode. [score] belongs to the game in progress. */
 data class Progress(val best: Long, val playing: Boolean, val score: Long)
@@ -80,6 +90,8 @@ class GamesRepository(private val store: DataStore<Preferences>, scope: Coroutin
             bestBefore = data[bestBefore(mode)] ?: 0,
             best = data[best(mode)] ?: 0,
             rulesSeen = data[rulesSeen(mode)] ?: false,
+            history = data[history(mode)]?.split('\n').orEmpty(),
+            usedUndo = data[usedUndo(mode)] ?: false,
         )
     }
 
@@ -90,11 +102,26 @@ class GamesRepository(private val store: DataStore<Preferences>, scope: Coroutin
         done.await()
     }
 
-    /** Saves a game and the record. [encode] runs off the main thread. */
-    fun save(mode: ModeId, playing: Boolean, score: Long, bestBefore: Long, best: Long, encode: () -> String) {
+    /**
+     * Saves a game with its history, and the record. [history] and [encode] run off the main thread.
+     * An encoded state is a single line, so the history is kept as lines.
+     */
+    fun save(
+        mode: ModeId,
+        playing: Boolean,
+        score: Long,
+        bestBefore: Long,
+        best: Long,
+        usedUndo: Boolean = false,
+        history: () -> List<String> = { emptyList() },
+        encode: () -> String,
+    ) {
         queue.trySend(
             Write { data ->
                 data[game(mode)] = encode()
+                val states = history()
+                if (states.isEmpty()) data.remove(history(mode)) else data[history(mode)] = states.joinToString("\n")
+                data[usedUndo(mode)] = usedUndo
                 data[playing(mode)] = playing
                 data[score(mode)] = score
                 data[bestBefore(mode)] = bestBefore
@@ -123,6 +150,8 @@ class GamesRepository(private val store: DataStore<Preferences>, scope: Coroutin
         const val LOAD_RETRIES = 4L
         val RECENT = stringPreferencesKey("recent")
         fun game(mode: ModeId) = stringPreferencesKey("game_${mode.key}")
+        fun history(mode: ModeId) = stringPreferencesKey("history_${mode.key}")
+        fun usedUndo(mode: ModeId) = booleanPreferencesKey("used_undo_${mode.key}")
         fun playing(mode: ModeId) = booleanPreferencesKey("playing_${mode.key}")
         fun score(mode: ModeId) = longPreferencesKey("score_${mode.key}")
         fun best(mode: ModeId) = longPreferencesKey("best_${mode.key}")

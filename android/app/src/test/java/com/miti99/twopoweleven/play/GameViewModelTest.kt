@@ -1,5 +1,9 @@
 package com.miti99.twopoweleven.play
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.preferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.ViewModelStore
 import com.miti99.twopoweleven.InMemoryDataStore
 import com.miti99.twopoweleven.data.GamesRepository
@@ -13,6 +17,7 @@ import com.miti99.twopoweleven.game.Gain
 import com.miti99.twopoweleven.game.GameMode
 import com.miti99.twopoweleven.game.GameState
 import com.miti99.twopoweleven.game.ModeId
+import com.miti99.twopoweleven.game.Modes
 import com.miti99.twopoweleven.game.Status
 import com.miti99.twopoweleven.game.TileView
 import com.miti99.twopoweleven.game.Turn
@@ -276,6 +281,241 @@ class GameViewModelTest {
         model.play(LEFT)
         model.leave()
         assertEquals(10, model.ui.value.score)
+    }
+
+    @Test
+    fun undoTakesBackUpToFiveMoves() = test {
+        val model = open()
+        assertFalse(model.ui.value.canUndo)
+        repeat(7) { model.play(LEFT) }
+        val epoch = model.ui.value.epoch
+        repeat(5) {
+            assertTrue(model.ui.value.canUndo)
+            model.undo()
+        }
+        assertEquals(20, model.ui.value.score)
+        assertEquals("the board is replaced", epoch + 5, model.ui.value.epoch)
+        assertFalse(model.ui.value.canUndo)
+        val before = model.ui.value
+        model.undo()
+        assertEquals("nothing is left to take back", before, model.ui.value)
+    }
+
+    @Test
+    fun undoIsSaidLikeAMove() = test {
+        val model = open()
+        model.play(LEFT)
+        val move = model.ui.value.move
+        model.undo()
+        assertEquals(Move(move.id + 1, undone = true), model.ui.value.move)
+        model.play(LEFT)
+        assertFalse(model.ui.value.move.undone)
+    }
+
+    @Test
+    fun aRefusedMoveIsNotTakenBack() = test {
+        val model = open()
+        model.play(LEFT)
+        model.play(RIGHT)
+        model.undo()
+        assertEquals(0, model.ui.value.score)
+        assertFalse(model.ui.value.canUndo)
+    }
+
+    @Test
+    fun theSameMoveAfterAnUndoGivesTheSameGame() = test {
+        ModeId.entries.map(Modes::of).filter { it.clockMillis == null }.forEach { mode ->
+            val model = open(mode)
+            repeat(20) { step ->
+                val before = model.ui.value
+                val action = (mode.directions.map { Action.Slide(it) } + List(mode.layout.launchCells.size) { Action.Shoot(it) })
+                    .let { all -> List(all.size) { all[(step + it) % all.size] } }
+                    .first { model.play(it) != null }
+                val after = model.ui.value
+                model.undo()
+                assertEquals(before.tiles, model.ui.value.tiles)
+                assertEquals(before.status, model.ui.value.status)
+                assertNotNull(model.play(action))
+                assertEquals(after.tiles, model.ui.value.tiles)
+                assertEquals(after.status, model.ui.value.status)
+                assertEquals(after.score, model.ui.value.score)
+            }
+            val board = model.ui.value.tiles
+            runCurrent()
+            val again = open(mode)
+            assertEquals(board, again.ui.value.tiles)
+            repeat(5) {
+                model.undo()
+                again.undo()
+                assertEquals(model.ui.value.tiles, again.ui.value.tiles)
+            }
+            assertFalse(again.ui.value.canUndo)
+        }
+    }
+
+    @Test
+    fun aGameThatUsedUndoSetsNoRecord() = test {
+        val model = open()
+        repeat(3) { model.play(LEFT) }
+        model.undo()
+        assertEquals("reached before the undo", 30, model.ui.value.best)
+        repeat(3) { model.play(LEFT) }
+        assertEquals(50, model.ui.value.score)
+        assertEquals(30, model.ui.value.best)
+        runCurrent()
+        val again = open()
+        assertEquals("also after a restart", 30, again.ui.value.best)
+        again.play(LEFT)
+        again.play(DOWN)
+        assertEquals(Outcome.Over(record = false, timeUp = false), again.ui.value.outcome)
+        assertEquals(30, again.ui.value.best)
+        runCurrent()
+        assertEquals(30, GamesRepository(store, backgroundScope).overview.first().modes.getValue(ModeId.CLASSIC).best)
+        again.newGame()
+        repeat(4) { again.play(LEFT) }
+        assertEquals("the next game counts again", 40, again.ui.value.best)
+        again.play(DOWN)
+        assertEquals(Outcome.Over(record = true, timeUp = false), again.ui.value.outcome)
+    }
+
+    @Test
+    fun undoGoesOnFromAFinishedGameEvenAfterARestart() = test {
+        val model = open()
+        model.play(LEFT)
+        model.play(DOWN)
+        assertEquals(Outcome.Over(record = true, timeUp = false), model.ui.value.outcome)
+        runCurrent()
+        val again = open()
+        assertTrue(again.ui.value.canUndo)
+        again.undo()
+        assertNull(again.ui.value.outcome)
+        assertTrue(again.ui.value.inProgress)
+        assertEquals(10, again.ui.value.score)
+        again.play(DOWN)
+        assertEquals(Outcome.Over(record = false, timeUp = false), again.ui.value.outcome)
+    }
+
+    @Test
+    fun aWinTakenBackIsNotShownButAnEarlierOneIs() = test {
+        val model = open()
+        model.play(UP)
+        model.play(LEFT)
+        model.undo()
+        assertEquals("not seen yet", Outcome.Won, model.ui.value.outcome)
+        model.undo()
+        assertNull(model.ui.value.outcome)
+        model.play(UP)
+        assertEquals(Outcome.Won, model.ui.value.outcome)
+    }
+
+    @Test
+    fun thePlayerIsToldOnceInAGameThatTheRecordIsOff() = test {
+        val model = open()
+        repeat(3) { model.play(LEFT) }
+        assertFalse(model.ui.value.recordNotice)
+        model.undo()
+        assertTrue(model.ui.value.recordNotice)
+        model.undo()
+        assertTrue("until it has been read", model.ui.value.recordNotice)
+        model.dismissRecordNotice()
+        model.undo()
+        assertFalse(model.ui.value.recordNotice)
+        model.play(LEFT)
+        runCurrent()
+        val again = open()
+        again.undo()
+        assertFalse("nor after a restart", again.ui.value.recordNotice)
+    }
+
+    @Test
+    fun aNewGameForgetsTheHistory() = test {
+        val model = open()
+        model.play(LEFT)
+        model.play(LEFT)
+        model.undo()
+        model.newGame()
+        assertFalse(model.ui.value.canUndo)
+        assertFalse(model.ui.value.recordNotice)
+        runCurrent()
+        val again = open()
+        assertFalse(again.ui.value.canUndo)
+        again.play(LEFT)
+        again.play(LEFT)
+        again.play(LEFT)
+        assertEquals(30, again.ui.value.best)
+    }
+
+    @Test
+    fun aGameTakenBackToItsFirstBoardMakesRoomForOneThatCounts() = test {
+        val model = open()
+        repeat(2) { model.play(LEFT) }
+        repeat(2) { model.undo() }
+        runCurrent()
+        val restarted = open()
+        model.leave()
+        for (next in listOf(restarted, model)) {
+            assertTrue(next.ui.value.fresh)
+            assertEquals("reached before the undo", 20, next.ui.value.best)
+            repeat(3) { next.play(LEFT) }
+            next.play(DOWN)
+            assertEquals(30, next.ui.value.best)
+            assertEquals(Outcome.Over(record = true, timeUp = false), next.ui.value.outcome)
+        }
+    }
+
+    @Test
+    fun aGameTakenBackToItsFirstBoardSetsNoRecordWhileThePlayerStays() = test {
+        val model = open()
+        model.play(LEFT)
+        model.undo()
+        repeat(3) { model.play(LEFT) }
+        assertEquals(10, model.ui.value.best)
+    }
+
+    @Test
+    fun aGameSavedWithoutAHistoryGoesOn() = test {
+        store.updateData {
+            preferencesOf(
+                stringPreferencesKey("game_classic-4x4") to "40 false false 4 20",
+                booleanPreferencesKey("playing_classic-4x4") to true,
+                longPreferencesKey("score_classic-4x4") to 40L,
+                longPreferencesKey("best_classic-4x4") to 70L,
+                longPreferencesKey("best_before_classic-4x4") to 70L,
+            )
+        }
+        val model = open()
+        assertEquals(40, model.ui.value.score)
+        assertEquals(70, model.ui.value.best)
+        assertFalse(model.ui.value.canUndo)
+        repeat(4) { model.play(LEFT) }
+        assertEquals("and still counts for the record", 80, model.ui.value.best)
+        assertTrue(model.ui.value.canUndo)
+    }
+
+    @Test
+    fun aBrokenHistoryIsLeftOutAndTheGameStays() = test {
+        val games = GamesRepository(store, backgroundScope)
+        val history = { listOf("0 false false 0 20", "not a game") }
+        games.save(ModeId.CLASSIC, playing = true, score = 20, bestBefore = 0, best = 20, usedUndo = true, history = history) {
+            "20 false false 2 20"
+        }
+        runCurrent()
+        val model = open()
+        assertEquals(20, model.ui.value.score)
+        assertFalse(model.ui.value.canUndo)
+        model.play(LEFT)
+        assertEquals("a move was taken back before", 20, model.ui.value.best)
+    }
+
+    @Test
+    fun noMoveIsTakenBackAgainstTheClock() = test {
+        val model = open(FakeMode(clockMillis = 100))
+        assertFalse(model.hasUndo)
+        model.play(LEFT)
+        assertFalse(model.ui.value.canUndo)
+        model.undo()
+        assertEquals(10, model.ui.value.score)
+        assertFalse(model.ui.value.move.undone)
     }
 
     @Test

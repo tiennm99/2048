@@ -29,13 +29,17 @@ sealed interface Outcome {
     data class Over(val record: Boolean, val timeUp: Boolean) : Outcome
 }
 
-/** What the last action did, for the score panel and for screen readers. [id] tells two alike apart. */
+/**
+ * What the last action did, for the score panel and for screen readers. [id] tells two alike apart.
+ * [undone] marks a move taken back.
+ */
 data class Move(
     val id: Int,
     val gained: Long = 0,
     val merged: List<Long> = emptyList(),
     val added: List<Long> = emptyList(),
     val refused: Boolean = false,
+    val undone: Boolean = false,
 )
 
 /**
@@ -43,6 +47,8 @@ data class Move(
  * @property epoch Grows whenever the board is replaced instead of played on.
  * @property fresh Whether that board belongs to a game that has just begun.
  * @property openLanes Lanes that take the current block, for the shooter.
+ * @property canUndo Whether there is a move to take back.
+ * @property recordNotice Whether the player is to be told that this game no longer counts for the record.
  */
 data class GameUi(
     val ready: Boolean = false,
@@ -59,6 +65,8 @@ data class GameUi(
     val move: Move = Move(0),
     val rulesUnseen: Boolean = false,
     val outcome: Outcome? = null,
+    val canUndo: Boolean = false,
+    val recordNotice: Boolean = false,
 ) {
     /** Whether a new game would throw something away. */
     val inProgress: Boolean get() = started && !over
@@ -85,6 +93,15 @@ class GameViewModel(
     private var best = 0L
     private var bestBefore = 0L
 
+    /** Whether moves can be taken back here. Against a clock that would win back time. */
+    val hasUndo: Boolean = mode.clockMillis == null
+
+    /** The states before the last moves, the oldest first. */
+    private var history = emptyList<GameState>()
+
+    /** Once a move has been taken back, the game leaves the record alone until it ends. */
+    private var usedUndo = false
+
     private var attended = false
     private var clock: Job? = null
 
@@ -96,10 +113,13 @@ class GameViewModel(
     init {
         viewModelScope.launch {
             val saved = games.load(mode.id)
-            val restored = saved.text?.let { text ->
-                withContext(background) { runCatching { mode.decode(text) }.getOrNull() }
+            // Taken back to its first board, a game is as good as left: going on with it would silently set no record.
+            val restored = saved.text?.let { decode(it) }?.takeUnless { saved.usedUndo && !mode.isStarted(it) }
+            if (restored != null) {
+                usedUndo = saved.usedUndo
+                history = restoreHistory(saved.history)
             }
-            best = maxOf(saved.best, restored?.score ?: 0)
+            best = if (restored == null || usedUndo) saved.best else maxOf(saved.best, restored.score)
             bestBefore = if (restored == null) best else saved.bestBefore
             _ui.update { it.copy(rulesUnseen = !saved.rulesSeen) }
             when {
@@ -109,6 +129,16 @@ class GameViewModel(
                 else -> show(mode.newGame(seed()), fresh = true)
             }
         }
+    }
+
+    private suspend fun decode(text: String): GameState? =
+        withContext(background) { runCatching { mode.decode(text) }.getOrNull() }
+
+    /** All or nothing: with a state missing in between, one undo would take back two moves. */
+    private suspend fun restoreHistory(texts: List<String>): List<GameState> {
+        if (!hasUndo) return emptyList()
+        val states = texts.takeLast(UNDO_LIMIT).map { decode(it) }
+        return if (null in states) emptyList() else states.filterNotNull()
     }
 
     /** Plays an action; null when it is not legal, and then the board stays as it is. */
@@ -126,6 +156,7 @@ class GameViewModel(
             return null
         }
         val wasTicking = isTicking
+        if (hasUndo) history = (history + before).takeLast(UNDO_LIMIT)
         accept(turn.state, moveOf(before, turn))
         save()
         if (isTicking && !wasTicking) startClock()
@@ -143,15 +174,35 @@ class GameViewModel(
         )
     }
 
+    /**
+     * Takes the last move back, also the one that ended the game. The random generator goes back too, so the
+     * same move brings the same tile again.
+     */
+    fun undo() {
+        val before = history.lastOrNull() ?: return
+        val first = !usedUndo
+        history = history.dropLast(1)
+        usedUndo = true
+        show(before, fresh = false, undone = true)
+        if (first) _ui.update { it.copy(recordNotice = true) }
+        save()
+    }
+
+    fun dismissRecordNotice() = _ui.update { it.copy(recordNotice = false) }
+
     fun newGame() {
         stopClock()
         bestBefore = best
         startGame()
     }
 
-    /** Called when the player goes back to the list of modes: a finished game makes room for the next one. */
+    /**
+     * Called when the player goes back to the list of modes: a finished game makes room for the next one, and so
+     * does one that was taken back to its first board, which looks new but would set no record.
+     */
     fun leave() {
-        if (game?.over == true) newGame()
+        val state = game ?: return
+        if (state.over || (usedUndo && !mode.isStarted(state))) newGame()
     }
 
     fun dismissOutcome() = _ui.update { it.copy(outcome = null) }
@@ -179,11 +230,13 @@ class GameViewModel(
 
     private fun startGame() {
         rest = 0
+        history = emptyList()
+        usedUndo = false
         show(mode.newGame(seed()), fresh = true)
         save()
     }
 
-    private fun show(state: GameState, fresh: Boolean) {
+    private fun show(state: GameState, fresh: Boolean, undone: Boolean = false) {
         game = state
         val status = mode.status(state)
         _timeLeft.value = status.timeLeftMillis
@@ -200,9 +253,16 @@ class GameViewModel(
                 started = mode.isStarted(state),
                 over = state.over,
                 openLanes = openLanes(state),
-                move = Move(it.move.id + 1),
+                move = Move(it.move.id + 1, undone = undone),
                 rulesUnseen = it.rulesUnseen,
-                outcome = if (state.over) overOutcome(state) else null,
+                outcome = when {
+                    state.over -> overOutcome(state)
+                    // Won before the move taken back, and not shown yet.
+                    undone && state.won -> it.outcome.takeIf { waiting -> waiting == Outcome.Won }
+                    else -> null
+                },
+                canUndo = history.isNotEmpty(),
+                recordNotice = undone && it.recordNotice,
             )
         }
         // The player may have been waiting for a saved game to be read.
@@ -212,7 +272,7 @@ class GameViewModel(
     private fun accept(state: GameState, move: Move) {
         val won = mode.goal != null && state.won && game?.won == false
         game = state
-        best = maxOf(best, state.score)
+        if (!usedUndo) best = maxOf(best, state.score)
         val status = mode.status(state)
         _timeLeft.value = status.timeLeftMillis
         _ui.update {
@@ -233,12 +293,13 @@ class GameViewModel(
                     // A win that has not been shown yet still waits for the board to come to rest.
                     else -> it.outcome
                 },
+                canUndo = history.isNotEmpty(),
             )
         }
     }
 
     private fun overOutcome(state: GameState) = Outcome.Over(
-        record = state.score > bestBefore,
+        record = !usedUndo && state.score > bestBefore,
         timeUp = mode.status(state).timeLeftMillis == 0L,
     )
 
@@ -248,6 +309,7 @@ class GameViewModel(
 
     private fun save() {
         val state = game ?: return
+        val earlier = history
         unsavedTicks = 0
         games.save(
             mode = mode.id,
@@ -255,6 +317,8 @@ class GameViewModel(
             score = state.score,
             bestBefore = bestBefore,
             best = best,
+            usedUndo = usedUndo,
+            history = { earlier.map(mode::encode) },
         ) { mode.encode(state) }
     }
 
@@ -304,5 +368,8 @@ class GameViewModel(
     private companion object {
         /** Between two moves, the time on the clock is saved this often. */
         const val SAVE_CLOCK_MILLIS = 1000L
+
+        /** So many moves can be taken back in a row. */
+        const val UNDO_LIMIT = 5
     }
 }

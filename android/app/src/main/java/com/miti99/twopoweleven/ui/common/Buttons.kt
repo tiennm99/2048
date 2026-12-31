@@ -154,8 +154,9 @@ fun IconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     tone: Tone = Tones.Night,
+    enabled: Boolean = true,
 ) {
-    BlockSurface(onClick, modifier.size(48.dp), tone, corner = 15.dp, edge = 4.dp, label = label) {
+    BlockSurface(onClick, modifier.size(48.dp), tone, enabled, corner = 15.dp, edge = 4.dp, label = label) {
         Box(contentAlignment = Alignment.Center) { Icon(icon, tone.ink, 24.dp) }
     }
 }
