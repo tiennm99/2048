@@ -1,5 +1,9 @@
 package com.miti99.twopoweleven
 
+import android.app.Instrumentation
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -23,6 +27,8 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import androidx.core.content.IntentCompat
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,10 +40,12 @@ import com.miti99.twopoweleven.game.ModeId
 import com.miti99.twopoweleven.game.Modes
 import com.miti99.twopoweleven.play.currentDay
 import com.miti99.twopoweleven.play.dateText
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -340,6 +348,72 @@ class MainFlowTest {
         compose.onNodeWithText("Chơi tiếp").performClick()
         compose.waitUntil(2_000) { count("Thắng rồi!") == 0 }
         compose.onNodeWithTag("board").assertIsDisplayed()
+    }
+
+    /** Takes the place of the share sheet and keeps what it was asked for. */
+    private class ShareSheet : Instrumentation.ActivityMonitor() {
+        val asked = mutableListOf<Intent>()
+
+        override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+            if (intent.action != Intent.ACTION_CHOOSER) return null
+            asked += intent
+            return Instrumentation.ActivityResult(0, null)
+        }
+    }
+
+    @Test
+    fun aResultIsSharedAsOnePicture() {
+        saveOneSlideFromTheGoal()
+        openMode(ModeId.CLASSIC, rules = false)
+        compose.onNodeWithTag("board").performTouchInput { swipeLeft() }
+        compose.waitUntil(5_000) { count("Thắng rồi!") == 1 }
+        compose.mainClock.advanceTimeBy(600)
+        val sheet = ShareSheet()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.addMonitor(sheet)
+        try {
+            repeat(2) { compose.onNodeWithContentDescription("Chia sẻ kết quả").performClick() }
+            compose.waitUntil(10_000) { sheet.asked.isNotEmpty() }
+            // Long enough for a second picture to be drawn and written, if there were one.
+            Thread.sleep(3_000)
+            compose.waitForIdle()
+        } finally {
+            instrumentation.removeMonitor(sheet)
+        }
+        val send = IntentCompat.getParcelableExtra(sheet.asked.single(), Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertEquals("image/png", send.type)
+        val uri = IntentCompat.getParcelableExtra(send, Intent.EXTRA_STREAM, Uri::class.java)!!
+        assertEquals(uri, send.clipData!!.getItemAt(0).uri)
+        val picture = app.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it) }
+        assertEquals(1080 to 1350, picture.width to picture.height)
+        assertEquals("the result is still there", 1, count("Thắng rồi!"))
+    }
+
+    private fun sharedPicture(name: String, ageMinutes: Int): File = File(app.cacheDir, "shared/$name.png").apply {
+        parentFile!!.mkdirs()
+        writeText(name)
+        setLastModified(System.currentTimeMillis() - ageMinutes * 60_000L)
+    }
+
+    @Test
+    fun oldPicturesGoWhenTheAppIsOpenedAgain() {
+        val old = sharedPicture("old", ageMinutes = 61)
+        val recent = sharedPicture("recent", ageMinutes = 5)
+        activity.moveToState(Lifecycle.State.CREATED)
+        activity.moveToState(Lifecycle.State.RESUMED)
+        compose.waitUntil(5_000) { !old.exists() }
+        assertTrue("another app may still be reading it", recent.exists())
+    }
+
+    @Test
+    fun deletingAllDataDeletesThePicturesToo() {
+        val recent = sharedPicture("recent", ageMinutes = 5)
+        compose.onNodeWithContentDescription("Cài đặt").performClick()
+        compose.waitUntil(5_000) { count("Xoá mọi dữ liệu") == 1 }
+        compose.onNodeWithText("Xoá mọi dữ liệu").performScrollTo().performClick()
+        compose.waitUntil(5_000) { count("Xoá hết") == 1 }
+        compose.onNodeWithText("Xoá hết").performClick()
+        compose.waitUntil(5_000) { !recent.exists() }
     }
 
     @Test

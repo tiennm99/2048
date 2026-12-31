@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,12 +46,15 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.miti99.twopoweleven.ui.theme.LocalReducedMotion
 import com.miti99.twopoweleven.ui.theme.Palette
 import com.miti99.twopoweleven.ui.theme.Type
@@ -63,6 +67,7 @@ private const val GUARD_MILLIS = 400L
  *
  * @param title Heading, also announced when the card opens.
  * @param guarded For a card that opens by itself in the middle of play, where a tap may still be meant for the board.
+ * @param corner A square button beside the title.
  * @param actions Buttons that stay in view while [content] scrolls.
  */
 @Composable
@@ -72,6 +77,7 @@ fun Overlay(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     guarded: Boolean = false,
+    corner: (@Composable () -> Unit)? = null,
     actions: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -110,11 +116,20 @@ fun Overlay(
                     .padding(horizontal = 20.dp)
                     .padding(top = 18.dp, bottom = 22.dp),
             ) {
-                BasicText(
-                    title,
-                    style = Type.Display.copy(textAlign = TextAlign.Center),
-                    modifier = Modifier.semantics { heading() },
-                )
+                val style = Type.Display.copy(textAlign = TextAlign.Center)
+                if (corner == null) {
+                    BasicText(title, style = style, modifier = Modifier.semantics { heading() })
+                } else {
+                    TitleRow(corner) {
+                        BasicText(
+                            title,
+                            style = style,
+                            maxLines = 1,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = style.fontSize, stepSize = .5.sp),
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    }
+                }
                 val scroll = rememberScrollState()
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -124,6 +139,32 @@ fun Overlay(
                 )
                 actions()
             }
+        }
+    }
+}
+
+/** So far the corner reaches into the room above the title, which makes the row no higher than the title alone. */
+private val CORNER_LIFT = 10.dp
+
+/** A title in the middle of the card, or as near to it as the corner lets it be. */
+@Composable
+private fun TitleRow(corner: @Composable () -> Unit, title: @Composable () -> Unit) {
+    Layout(
+        content = {
+            title()
+            corner()
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { (text, button), constraints ->
+        val width = constraints.maxWidth
+        val side = button.measure(Constraints())
+        val room = (width - side.width - 8.dp.roundToPx()).coerceAtLeast(0)
+        val words = text.measure(Constraints(maxWidth = room))
+        val lift = CORNER_LIFT.roundToPx()
+        val height = maxOf(words.height, side.height - lift)
+        layout(width, height) {
+            words.place(minOf((width - words.width) / 2, room - words.width), (height - words.height) / 2)
+            side.place(width - side.width, -lift)
         }
     }
 }

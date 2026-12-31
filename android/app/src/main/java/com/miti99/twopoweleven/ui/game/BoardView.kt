@@ -1,5 +1,6 @@
 package com.miti99.twopoweleven.ui.game
 
+import android.content.Context
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -51,13 +52,16 @@ private const val TILE_FILL = .97f
 /** How far a finger goes before it counts as a swipe. */
 private val SWIPE: Dp = 24.dp
 
+/** From the front to the back. */
+internal val LAYER_NAMES = listOf(R.string.layer_front, R.string.layer_middle, R.string.layer_back)
+
 /** The board: a still tray below, and everything that moves in one canvas above it. */
 @Composable
 fun BoardView(layout: BoardLayout, geometry: BoardGeometry, animator: BoardAnimator, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
-    val tiles = rememberTiles(layout.shape, (geometry.tile * TILE_FILL).roundToInt())
-    val names = listOf(stringResource(R.string.layer_front), stringResource(R.string.layer_middle), stringResource(R.string.layer_back))
-    val text = rememberBoardPaint(Palette.Muted, minOf(geometry.tile * (if (geometry.sideBySide) .36f else .27f), with(density) { 16.sp.toPx() }))
+    val tiles = rememberTiles(layout.shape, tileWidth(geometry))
+    val names = LAYER_NAMES.map { stringResource(it) }
+    val text = rememberBoardPaint(Palette.Muted, layerNameSize(geometry, with(density) { 16.sp.toPx() }))
     val gain = rememberBoardPaint(Color.White, (geometry.tile * .34f).coerceIn(with(density) { 15.dp.toPx() }, with(density) { 30.dp.toPx() }), shadow = true)
     val glow = remember { Paint().apply { color = Palette.Gold.copy(alpha = .22f).toArgb() } }
     val stop = remember { Paint().apply { color = Palette.Alert.copy(alpha = .42f).toArgb() } }
@@ -71,12 +75,8 @@ fun BoardView(layout: BoardLayout, geometry: BoardGeometry, animator: BoardAnima
     ) {
         Box(
             Modifier.fillMaxSize().graphicsLayer {}.drawWithCache {
-                val hexagon = if (layout.shape == CellShape.HEX) hexagon(size.width, size.height) else null
-                onDrawBehind {
-                    drawTrays(layout, geometry, hexagon)
-                    if (tiles != null) drawSockets(layout, geometry, tiles)
-                    if (geometry.panels.size == names.size) drawNames(geometry, names, text)
-                }
+                val outline = boardOutline(layout, size)
+                onDrawBehind { drawEmptyBoard(layout, geometry, outline, tiles, names, text) }
             },
         )
         Canvas(Modifier.fillMaxSize().graphicsLayer {}) {
@@ -90,16 +90,40 @@ fun BoardView(layout: BoardLayout, geometry: BoardGeometry, animator: BoardAnima
 @Composable
 private fun rememberBoardPaint(color: Color, size: Float, shadow: Boolean = false): Paint {
     val context = LocalContext.current
-    return remember(color, size) {
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = ResourcesCompat.getFont(context, R.font.baloo2)
-            fontVariationSettings = "'wght' 800"
-            textAlign = Paint.Align.CENTER
-            textSize = size
-            this.color = color.toArgb()
-            if (shadow) setShadowLayer(size * .16f, 0f, size * .06f, 0xC0100A24.toInt())
-        }
-    }
+    return remember(color, size) { boardPaint(context, color, size, shadow) }
+}
+
+/** For texts that are painted on or around a board, centred. */
+internal fun boardPaint(context: Context, color: Color, size: Float, shadow: Boolean = false) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    typeface = ResourcesCompat.getFont(context, R.font.baloo2)
+    fontVariationSettings = "'wght' 800"
+    textAlign = Paint.Align.CENTER
+    textSize = size
+    this.color = color.toArgb()
+    if (shadow) setShadowLayer(size * .16f, 0f, size * .06f, 0xC0100A24.toInt())
+}
+
+internal fun tileWidth(geometry: BoardGeometry): Int = (geometry.tile * TILE_FILL).roundToInt()
+
+internal fun layerNameSize(geometry: BoardGeometry, largest: Float): Float =
+    minOf(geometry.tile * (if (geometry.sideBySide) .36f else .27f), largest)
+
+/** The tray of a board that is not made of rectangles, null for the others. */
+internal fun boardOutline(layout: BoardLayout, size: Size): Path? =
+    if (layout.shape == CellShape.HEX) hexagon(size.width, size.height) else null
+
+/** Everything of a board that never moves. [tiles] null leaves out the sockets; [names] are those of the layers of a cube. */
+internal fun DrawScope.drawEmptyBoard(
+    layout: BoardLayout,
+    geometry: BoardGeometry,
+    outline: Path?,
+    tiles: TileSet?,
+    names: List<String>,
+    text: Paint,
+) {
+    drawTrays(layout, geometry, outline)
+    if (tiles != null) drawSockets(layout, geometry, tiles)
+    if (geometry.panels.size == names.size) drawNames(geometry, names, text)
 }
 
 /** A hexagon around the board with corners at the left and right. */

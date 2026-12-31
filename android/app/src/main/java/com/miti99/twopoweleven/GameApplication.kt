@@ -9,14 +9,17 @@ import com.miti99.twopoweleven.data.GamesRepository
 import com.miti99.twopoweleven.data.Overview
 import com.miti99.twopoweleven.data.Settings
 import com.miti99.twopoweleven.data.SettingsRepository
+import com.miti99.twopoweleven.data.SharedPictures
 import com.miti99.twopoweleven.feedback.Sounds
 import com.miti99.twopoweleven.ui.common.Pictures
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 // A damaged file is replaced by an empty one: losing it beats not starting at all.
 private val Context.settingsStore by preferencesDataStore(
@@ -41,6 +44,8 @@ class GameApplication : Application() {
     val sounds: Sounds by lazy { Sounds(this) { currentSettings.sound } }
     val pictures: Pictures by lazy { Pictures(resources) }
 
+    val sharedPictures: SharedPictures by lazy { SharedPictures(File(cacheDir, "shared")) }
+
     val currentSettings: Settings get() = settings.settings.value ?: Settings()
 
     override fun onCreate() {
@@ -49,5 +54,16 @@ class GameApplication : Application() {
         overview
         settings
         sounds
+    }
+
+    fun removeOldPictures() {
+        scope.launch(Dispatchers.IO) { sharedPictures.removeOld() }
+    }
+
+    /** Deletes all that the app keeps. */
+    fun wipe() {
+        games.clear()
+        settings.update { Settings() }
+        scope.launch(Dispatchers.IO) { sharedPictures.clear() }
     }
 }

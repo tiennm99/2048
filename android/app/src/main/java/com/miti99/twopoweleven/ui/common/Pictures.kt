@@ -72,6 +72,9 @@ class Pictures(private val resources: Resources) {
         large[key] ?: decode(id, sampleOf(id, width), Bitmap.Config.HARDWARE).asImageBitmap().also { large.put(key, it) }
     }
 
+    /** The same for drawing into another picture, which one in graphics memory cannot do. Not kept. */
+    suspend fun drawable(@DrawableRes id: Int, width: Int): Bitmap = withContext(Dispatchers.Default) { decode(id, sampleOf(id, width)) }
+
     private fun sampleOf(@DrawableRes id: Int, width: Int): Int {
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeResource(resources, id, size)

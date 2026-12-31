@@ -136,6 +136,7 @@ fun AppRoot(app: GameApplication) {
                         GameScreen(
                             slot = open,
                             games = app.games,
+                            shared = app.sharedPictures,
                             generation = generation.count,
                             covered = showStats || showSettings,
                             onHome = ::goHome,
@@ -169,8 +170,7 @@ fun AppRoot(app: GameApplication) {
                 settings = current,
                 onChange = app.settings::update,
                 onWipe = {
-                    app.games.clear()
-                    app.settings.update { Settings() }
+                    app.wipe()
                     generation.count += 1
                     openKey = null
                     askedDay = null

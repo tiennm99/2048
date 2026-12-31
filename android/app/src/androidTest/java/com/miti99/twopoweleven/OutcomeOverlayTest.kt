@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -73,7 +74,7 @@ class OutcomeOverlayTest {
         ) {
             key(screen) {
                 Box(Modifier.requiredSize(screen.width.dp, screen.height.dp - BARS).consumeWindowInsets(WindowInsets.safeDrawing)) {
-                    OutcomeOverlay(outcome, ModeId.CLASSIC, 2048, ui.copy(newAchievements = screen.achievements), {}, {}, {}, {}, outdated)
+                    OutcomeOverlay(outcome, ModeId.CLASSIC, 2048, ui.copy(newAchievements = screen.achievements), {}, {}, {}, {}, {}, outdated)
                 }
             }
         }
@@ -134,6 +135,22 @@ class OutcomeOverlayTest {
             val layout = assertWhole("Thành tích mới: " + new.joinToString { names.getValue(it) })
             val bottom = layout.getLineBottom(layout.lineCount - 1)
             assertTrue("$screen: the lines end at $bottom of ${layout.size}", bottom <= layout.size.height + 1)
+        }
+    }
+
+    @Test
+    fun theShareButtonLeavesTheTitleWhole() {
+        ui = ui.copy(day = 20_820, streak = 3, canUndo = false)
+        outcome = Outcome.Over(record = false, timeUp = false, completed = true)
+        showResult()
+        for (size in listOf(320 to 640, 360 to 800, 568 to 320, 914 to 411)) for (scale in listOf(1f, 1.3f, 2f)) {
+            screen = Screen(size.first, size.second, scale)
+            compose.waitForIdle()
+            assertWhole("Hoàn thành!")
+            val title = compose.onNodeWithText("Hoàn thành!").getUnclippedBoundsInRoot()
+            val share = compose.onNodeWithContentDescription("Chia sẻ kết quả").getUnclippedBoundsInRoot()
+            assertTrue("$screen: the title ends at ${title.right}, the button begins at ${share.left}", title.right <= share.left)
+            assertTrue("$screen: the button is ${share.right - share.left} wide", share.right - share.left >= 48.dp)
         }
     }
 

@@ -40,6 +40,7 @@ import com.miti99.twopoweleven.play.groupDigits
 import com.miti99.twopoweleven.ui.common.ButtonPair
 import com.miti99.twopoweleven.ui.common.Confetti
 import com.miti99.twopoweleven.ui.common.Icon
+import com.miti99.twopoweleven.ui.common.IconButton
 import com.miti99.twopoweleven.ui.common.Overlay
 import com.miti99.twopoweleven.ui.common.Picture
 import com.miti99.twopoweleven.ui.common.TextButton
@@ -88,6 +89,7 @@ fun OutcomeOverlay(
     onUndo: () -> Unit,
     onNew: () -> Unit,
     onHome: () -> Unit,
+    onShare: () -> Unit,
     outdated: Boolean = false,
 ) {
     // What was last shown stays on the card while it goes away.
@@ -121,6 +123,8 @@ fun OutcomeOverlay(
         title = stringResource(title),
         onDismiss = onDismiss,
         guarded = true,
+        // The rows of buttons are full on a small screen.
+        corner = { IconButton(R.drawable.ic_share, stringResource(R.string.share), onShare, tone = Tones.Violet) },
         actions = {
             if (over == null) {
                 ButtonPair(

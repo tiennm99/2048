@@ -64,6 +64,7 @@ private const val FONT_LICENCE = "Baloo2-OFL.txt"
 private val PRIVACY = listOf(
     R.string.privacy_summary_title to R.string.privacy_summary,
     R.string.privacy_stored_title to R.string.privacy_stored,
+    R.string.privacy_share_title to R.string.privacy_share,
     R.string.privacy_backup_title to R.string.privacy_backup,
     R.string.privacy_permissions_title to R.string.privacy_permissions,
     R.string.privacy_links_title to R.string.privacy_links,

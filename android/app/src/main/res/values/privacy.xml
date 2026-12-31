@@ -5,9 +5,11 @@
     <string name="privacy_title">Quyền riêng tư</string>
     <string name="privacy_meta">Ứng dụng Android 2^11: Đa vũ trụ nhân đôi (com.miti99.twopoweleven)\nNhà phát triển: miti99\nCó hiệu lực từ 31/12/2026</string>
     <string name="privacy_summary_title">Tóm tắt</string>
-    <string name="privacy_summary">Ứng dụng không thu thập, không gửi đi và không chia sẻ dữ liệu cá nhân. Nhà phát triển không nhận được dữ liệu nào từ ứng dụng.</string>
+    <string name="privacy_summary">Ứng dụng không thu thập, không gửi đi và không chia sẻ dữ liệu cá nhân. Nhà phát triển không nhận được dữ liệu nào từ ứng dụng. Ảnh kết quả chỉ rời ứng dụng khi bạn chọn chia sẻ.</string>
     <string name="privacy_stored_title">Dữ liệu lưu trên máy</string>
     <string name="privacy_stored">Ván đang chơi, kỷ lục, thống kê, thành tích, những ngày hoàn thành thử thách, các hướng dẫn đã xem và cài đặt được lưu trong bộ nhớ riêng của ứng dụng, chỉ để trò chơi hoạt động.</string>
+    <string name="privacy_share_title">Chia sẻ kết quả</string>
+    <string name="privacy_share">Khi bạn chạm nút chia sẻ ở bảng kết quả, ứng dụng vẽ ngay trên máy một ảnh gồm bàn chơi, chế độ, điểm, tên ứng dụng và ngày của thử thách nếu có. Ảnh chỉ được chuyển tới ứng dụng mà bạn chọn, và ứng dụng đó xử lý ảnh theo chính sách của họ. Ảnh được giữ tạm trong bộ nhớ đệm. Khi bạn mở lại trò chơi hoặc chia sẻ lần nữa, các ảnh cũ hơn một giờ sẽ bị xoá.</string>
     <string name="privacy_backup_title">Sao lưu của Android</string>
     <string name="privacy_backup">Nếu bạn bật sao lưu của Android, hệ điều hành có thể chép dữ liệu này vào tài khoản sao lưu của bạn hoặc sang máy mới. Nhà phát triển không xem được bản sao lưu. Bạn có thể tắt sao lưu trong cài đặt của máy.</string>
     <string name="privacy_permissions_title">Quyền và bên thứ ba</string>

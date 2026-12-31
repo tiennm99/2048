@@ -6,6 +6,10 @@ games, records, statistics, achievements and the days of the daily challenge on 
 back, except in the mode with a clock and in the daily challenge; a game in which that was done sets no record and earns
 no achievement from then on.
 
+A result can be shared as a picture through the share sheet of the system. `ui/game/ResultPicture.kt` draws it on the device;
+a `FileProvider` gives it to the chosen app from the cache folder, where pictures older than an hour are removed when
+the app is opened again or shares another.
+
 The daily challenge is one game a day, the same for everyone: the date gives the mode (`classic-4x4`, `hex-19`, `cube-27`
 and `shooter` in turn) and the seed, see `game/.../Daily.kt`. A 512 tile completes it and days in a row make a streak. It
 has its own saved game and no undo, and sets no record of its mode.

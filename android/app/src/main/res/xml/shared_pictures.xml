@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All that other apps can be given to read. It has to name the folder of SharedPictures. -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+</paths>

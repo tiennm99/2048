@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">2^11</string>
     <string name="logo">2 mũ 11: Đa vũ trụ nhân đôi</string>
+    <string name="logo_second_line">Đa vũ trụ nhân đôi</string>
 
     <!-- Modes -->
     <string name="mode_classic">Cổ điển 4×4</string>
@@ -114,6 +115,8 @@
     <string name="play_again">Chơi lại</string>
     <string name="other_mode">Chế độ khác</string>
     <string name="largest">Khối lớn nhất</string>
+    <string name="share">Chia sẻ kết quả</string>
+    <string name="share_failed">Chưa chia sẻ được ảnh. Bạn hãy thử lại.</string>
 
     <!-- Confirmation -->
     <string name="confirm_new_title">Bỏ ván đang chơi?</string>

@@ -24,6 +24,12 @@ class MainActivity : ComponentActivity() {
         setContent { AppRoot(app) }
     }
 
+    /** Also when the player comes back to a game that was still in memory, which may be days later. */
+    override fun onStart() {
+        super.onStart()
+        (application as GameApplication).removeOldPictures()
+    }
+
     private companion object {
         const val LONGEST_SPLASH_MILLIS = 1_500L
     }

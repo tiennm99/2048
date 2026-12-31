@@ -52,6 +52,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.miti99.twopoweleven.R
 import com.miti99.twopoweleven.data.Achievement
 import com.miti99.twopoweleven.data.GamesRepository
+import com.miti99.twopoweleven.data.SharedPictures
 import com.miti99.twopoweleven.data.Slot
 import com.miti99.twopoweleven.feedback.Sound
 import com.miti99.twopoweleven.feedback.mergeSound
@@ -111,6 +112,7 @@ private const val UNCOVER_MILLIS = 300L
 fun GameScreen(
     slot: Slot,
     games: GamesRepository,
+    shared: SharedPictures,
     generation: Int,
     covered: Boolean,
     onHome: () -> Unit,
@@ -310,6 +312,7 @@ fun GameScreen(
             }
         },
     )
+    val share = rememberShareResult(shared)
     // The result has named them, so they are not told again after it.
     fun dismissTold() = model.dismissAchievements(model.ui.value.newAchievements)
     OutcomeOverlay(
@@ -333,6 +336,8 @@ fun GameScreen(
             dismissTold()
             home()
         },
+        // The card still takes taps while it goes away, and then the board may be another one.
+        onShare = { model.ui.value.let { if (it.outcome != null) share(mode, it) } },
         outdated = outdated,
     )
 }
@@ -559,10 +564,9 @@ private fun describeBoard(mode: GameMode, ui: GameUi): String {
         }
         parts += stringResource(R.string.spoken_launcher, ui.status.current.toString(), ui.status.next.toString())
     } else {
-        val layers = listOf(R.string.layer_front, R.string.layer_middle, R.string.layer_back)
         val boards = boardRows(mode.layout, ui.tiles)
         boards.forEachIndexed { board, rows ->
-            if (boards.size > 1) parts += stringResource(layers[board]) + "."
+            if (boards.size > 1) parts += stringResource(LAYER_NAMES[board]) + "."
             rows.forEachIndexed { index, row ->
                 parts += stringResource(R.string.spoken_row, index + 1, row.joinToString { if (it == 0L) empty else it.toString() })
             }
