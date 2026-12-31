@@ -1,17 +1,17 @@
 # Roadmap
 
 Planned work on the [Android app](android/README.md), in order. Everything except the last item works offline, without a
-server and without the network permission. Items keep their
-numbers. Remove an item once it is released.
+server and without the network permission. Items keep their numbers. Remove an item
+once it is released.
 
 ## Done, not released yet
 
 - **Undo.** Takes back up to 5 moves, except in `time-rush`. A game that used it sets no record from then on.
+- **Statistics and achievements.** Games played and won and the largest tile of every mode, and 12 achievements. Games begun
+  before the version that adds them are not counted.
 
 ## Next
 
-2. **Statistics and achievements.** Games played, share of games won and largest tile for every mode. Counting starts
-   with the version that adds it, because only the best score is saved today.
 3. **Daily challenge and streak.** The seed comes from the date, so everyone gets the same game. It has its own saved
    game and never replaces the one in progress.
 4. **More boards.** 3×3, 5×5, 8×8 and a larger hexagon. `SlideMode` already takes any board; each one needs its texts,

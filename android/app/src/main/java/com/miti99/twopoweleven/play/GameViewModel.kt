@@ -2,7 +2,10 @@ package com.miti99.twopoweleven.play
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.miti99.twopoweleven.data.Achievement
+import com.miti99.twopoweleven.data.Counted
 import com.miti99.twopoweleven.data.GamesRepository
+import com.miti99.twopoweleven.data.Tally
 import com.miti99.twopoweleven.game.Action
 import com.miti99.twopoweleven.game.GameMode
 import com.miti99.twopoweleven.game.GameState
@@ -31,7 +34,7 @@ sealed interface Outcome {
 
 /**
  * What the last action did, for the score panel and for screen readers. [id] tells two alike apart.
- * [undone] marks a move taken back.
+ * [undone] marks a move taken back. [achievements] are those it earned.
  */
 data class Move(
     val id: Int,
@@ -40,6 +43,7 @@ data class Move(
     val added: List<Long> = emptyList(),
     val refused: Boolean = false,
     val undone: Boolean = false,
+    val achievements: List<Achievement> = emptyList(),
 )
 
 /**
@@ -49,6 +53,7 @@ data class Move(
  * @property openLanes Lanes that take the current block, for the shooter.
  * @property canUndo Whether there is a move to take back.
  * @property recordNotice Whether the player is to be told that this game no longer counts for the record.
+ * @property newAchievements Those the player is still to be told of.
  */
 data class GameUi(
     val ready: Boolean = false,
@@ -67,6 +72,7 @@ data class GameUi(
     val outcome: Outcome? = null,
     val canUndo: Boolean = false,
     val recordNotice: Boolean = false,
+    val newAchievements: List<Achievement> = emptyList(),
 ) {
     /** Whether a new game would throw something away. */
     val inProgress: Boolean get() = started && !over
@@ -99,8 +105,15 @@ class GameViewModel(
     /** The states before the last moves, the oldest first. */
     private var history = emptyList<GameState>()
 
-    /** Once a move has been taken back, the game leaves the record alone until it ends. */
+    /** Once a move has been taken back, the game sets no record and earns no achievement until it ends. */
     private var usedUndo = false
+
+    /** Where the game stands in the statistics, and what of that has been handed over to be saved. */
+    private var counted = Counted.NOT_YET
+    private var countedInSave = Counted.NOT_YET
+
+    /** Those earned in any mode. */
+    private var achievements = emptySet<Achievement>()
 
     private var attended = false
     private var clock: Job? = null
@@ -118,7 +131,10 @@ class GameViewModel(
             if (restored != null) {
                 usedUndo = saved.usedUndo
                 history = restoreHistory(saved.history)
+                counted = saved.counted ?: if (mode.isStarted(restored)) Counted.NEVER else Counted.NOT_YET
+                countedInSave = counted
             }
+            achievements = saved.achievements
             best = if (restored == null || usedUndo) saved.best else maxOf(saved.best, restored.score)
             bestBefore = if (restored == null) best else saved.bestBefore
             _ui.update { it.copy(rulesUnseen = !saved.rulesSeen) }
@@ -128,6 +144,8 @@ class GameViewModel(
                 // There may be a game on the disk, so nothing is written over it before the player plays.
                 else -> show(mode.newGame(seed()), fresh = true)
             }
+            // The games of the other modes stay open too and earn some of them.
+            games.overview.collect { achievements = achievements + it.achievements }
         }
     }
 
@@ -157,20 +175,32 @@ class GameViewModel(
         }
         val wasTicking = isTicking
         if (hasUndo) history = (history + before).takeLast(UNDO_LIMIT)
+        count(turn.state)
         accept(turn.state, moveOf(before, turn))
         save()
         if (isTicking && !wasTicking) startClock()
         return turn
     }
 
+    /** A goal can be reached, taken back and reached again; [counted] only ever goes forward. */
+    private fun count(state: GameState) {
+        if (counted == Counted.NOT_YET) counted = Counted.PLAYED
+        if (counted == Counted.PLAYED && mode.goal != null && state.won) counted = Counted.WON
+    }
+
     private fun moveOf(before: GameState, turn: Turn): Move {
         val old = mode.tiles(before).mapTo(HashSet()) { it.key }
         mode.status(before).currentKey?.let(old::add)
+        val merged = turn.frames.flatMap { frame -> frame.gains.map { it.points } }
+        val earned = if (usedUndo || counted == Counted.NEVER) emptyList()
+        else newAchievements(mode.id, merged, turn.state.score, turn.state.won, achievements)
+        achievements = achievements + earned
         return Move(
             id = _ui.value.move.id + 1,
             gained = turn.state.score - before.score,
-            merged = turn.frames.flatMap { frame -> frame.gains.map { it.points } },
+            merged = merged,
             added = mode.tiles(turn.state).filter { it.key !in old }.map { it.value },
+            achievements = earned,
         )
     }
 
@@ -190,6 +220,8 @@ class GameViewModel(
 
     fun dismissRecordNotice() = _ui.update { it.copy(recordNotice = false) }
 
+    fun dismissAchievements(told: Collection<Achievement>) = _ui.update { it.copy(newAchievements = it.newAchievements - told.toSet()) }
+
     fun newGame() {
         stopClock()
         bestBefore = best
@@ -205,7 +237,8 @@ class GameViewModel(
         if (state.over || (usedUndo && !mode.isStarted(state))) newGame()
     }
 
-    fun dismissOutcome() = _ui.update { it.copy(outcome = null) }
+    /** The result also names the new achievements, so they are not told again. */
+    fun dismissOutcome() = _ui.update { it.copy(outcome = null, newAchievements = emptyList()) }
 
     fun markRulesSeen() {
         if (!_ui.value.rulesUnseen) return
@@ -232,6 +265,8 @@ class GameViewModel(
         rest = 0
         history = emptyList()
         usedUndo = false
+        counted = Counted.NOT_YET
+        countedInSave = Counted.NOT_YET
         show(mode.newGame(seed()), fresh = true)
         save()
     }
@@ -263,6 +298,8 @@ class GameViewModel(
                 },
                 canUndo = history.isNotEmpty(),
                 recordNotice = undone && it.recordNotice,
+                // They are saved, but the player may have moved on before being told.
+                newAchievements = it.newAchievements,
             )
         }
         // The player may have been waiting for a saved game to be read.
@@ -294,6 +331,8 @@ class GameViewModel(
                     else -> it.outcome
                 },
                 canUndo = history.isNotEmpty(),
+                // The clock ends the game after a move that has already been told.
+                newAchievements = if (move.id == it.move.id) it.newAchievements else it.newAchievements + move.achievements,
             )
         }
     }
@@ -310,6 +349,14 @@ class GameViewModel(
     private fun save() {
         val state = game ?: return
         val earlier = history
+        val tally = Tally(
+            counted = counted,
+            played = if (countedInSave == Counted.NOT_YET && counted != Counted.NOT_YET) 1 else 0,
+            won = if (countedInSave != Counted.WON && counted == Counted.WON) 1 else 0,
+            largest = if (counted == Counted.PLAYED || counted == Counted.WON) state.largest else 0,
+            achievements = achievements,
+        )
+        countedInSave = counted
         unsavedTicks = 0
         games.save(
             mode = mode.id,
@@ -318,6 +365,7 @@ class GameViewModel(
             bestBefore = bestBefore,
             best = best,
             usedUndo = usedUndo,
+            tally = tally,
             history = { earlier.map(mode::encode) },
         ) { mode.encode(state) }
     }

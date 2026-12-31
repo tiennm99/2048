@@ -50,6 +50,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.miti99.twopoweleven.R
+import com.miti99.twopoweleven.data.Achievement
 import com.miti99.twopoweleven.data.GamesRepository
 import com.miti99.twopoweleven.feedback.Sound
 import com.miti99.twopoweleven.feedback.mergeSound
@@ -203,6 +204,14 @@ fun GameScreen(
         showBoard(model.ui.value)
     }
 
+    // A result names the new achievements itself, once the board has come to rest.
+    val told = ui.newAchievements.firstOrNull().takeIf { attended && ui.outcome == null && !ui.recordNotice }
+    LaunchedEffect(model, told) {
+        if (told == null) return@LaunchedEffect
+        delay(NOTICE_MILLIS)
+        model.dismissAchievements(listOf(told))
+    }
+
     LaunchedEffect(model, ui.recordNotice) {
         if (!ui.recordNotice) return@LaunchedEffect
         delay(NOTICE_MILLIS)
@@ -232,7 +241,12 @@ fun GameScreen(
             ui = ui,
             animator = animator,
             header = {
-                Header(id, mode, ui.recordNotice, onBack = ::home, onRules = { showRules = true }, onSettings = onSettings)
+                val notice = when {
+                    ui.recordNotice -> stringResource(R.string.record_off)
+                    told != null -> describeAchievements(listOf(told))
+                    else -> null
+                }
+                Header(id, mode, notice, onBack = ::home, onRules = { showRules = true }, onSettings = onSettings)
             },
             clock = mode.clockMillis?.let {
                 {
@@ -262,6 +276,8 @@ fun GameScreen(
             model.newGame()
         },
     )
+    // The result has named them, so they are not told again after it.
+    fun dismissTold() = model.dismissAchievements(model.ui.value.newAchievements)
     OutcomeOverlay(
         outcome = ui.outcome.takeIf { showOutcome && !rules && !askNew && !covered },
         id = id,
@@ -269,9 +285,20 @@ fun GameScreen(
         ui = ui,
         onDismiss = model::dismissOutcome,
         // The card still takes taps while it goes away, and a second one must not take back another move.
-        onUndo = { if (model.ui.value.outcome != null) undo() },
-        onNew = model::newGame,
-        onHome = ::home,
+        onUndo = {
+            if (model.ui.value.outcome != null) {
+                dismissTold()
+                undo()
+            }
+        },
+        onNew = {
+            dismissTold()
+            model.newGame()
+        },
+        onHome = {
+            dismissTold()
+            home()
+        },
     )
 }
 
@@ -327,7 +354,7 @@ private fun GameLayout(
 private fun Header(
     id: ModeId,
     mode: GameMode,
-    recordNotice: Boolean,
+    notice: String?,
     onBack: () -> Unit,
     onRules: () -> Unit,
     onSettings: () -> Unit,
@@ -344,7 +371,7 @@ private fun Header(
                 )
             }
             // Here it hides neither a tile nor the score, whatever the shape of the screen.
-            Notice(stringResource(R.string.record_off), recordNotice, Modifier.matchParentSize())
+            Notice(notice, Modifier.matchParentSize())
         }
         IconButton(R.drawable.ic_help, stringResource(R.string.rules), onRules)
         IconButton(R.drawable.ic_settings, stringResource(R.string.settings), onSettings)
@@ -458,12 +485,28 @@ private fun Board(
             said = announcement(news, ui.move.id)
             noticeSaid = ui.recordNotice
         }
-        Box(
-            Modifier.size(1.dp).semantics {
-                liveRegion = LiveRegionMode.Polite
-                contentDescription = said
-            },
-        )
+        // Apart from the moves, because the next one would replace it before it has been said.
+        var earned by remember { mutableStateOf(emptyList<Achievement>()) }
+        LaunchedEffect(ui.newAchievements) {
+            // One that has been told only leaves the list, and the others are not said again.
+            if (ui.newAchievements.isEmpty() || !earned.containsAll(ui.newAchievements)) earned = ui.newAchievements
+        }
+        val earnedText = if (earned.isEmpty()) "" else describeAchievements(earned)
+        // Side by side: a node that another one covers is hidden from screen readers.
+        Row {
+            Box(
+                Modifier.size(1.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = said
+                },
+            )
+            Box(
+                Modifier.size(1.dp).testTag("earned").semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = earnedText
+                },
+            )
+        }
     }
 }
 

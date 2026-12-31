@@ -1,12 +1,15 @@
 package com.miti99.twopoweleven
 
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -24,6 +27,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.miti99.twopoweleven.data.Counted
+import com.miti99.twopoweleven.data.Tally
 import com.miti99.twopoweleven.game.ModeId
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -33,6 +38,10 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+
+private const val ONE_SLIDE_FROM_THE_GOAL =
+    """{"mode":"classic-4x4","score":100,"rng":1,"nextId":3,"won":false,"over":false,"moves":9,"tiles":[""" +
+        """{"key":1,"cell":"0,0","value":1024},{"key":2,"cell":"1,0","value":1024}]}"""
 
 @RunWith(AndroidJUnit4::class)
 class MainFlowTest {
@@ -208,12 +217,12 @@ class MainFlowTest {
         val undo = compose.onNodeWithContentDescription("Hoàn tác")
         undo.performClick()
         compose.mainClock.advanceTimeBy(600)
-        assertEquals(1, said("Đã hoàn tác lượt vừa rồi. Ván này không tính kỷ\u00A0lục nữa."))
+        assertEquals(1, said("Đã hoàn tác lượt vừa rồi. Ván này không tính kỷ\u00A0lục và thành\u00A0tích\u00A0nữa."))
         undo.performClick()
         compose.mainClock.advanceTimeBy(600)
-        assertEquals("the text is still shown", 1, count("Ván này không tính kỷ\u00A0lục nữa."))
+        assertEquals("the text is still shown", 1, count("Ván này không tính kỷ\u00A0lục và thành\u00A0tích\u00A0nữa."))
         assertEquals(1, said("Đã hoàn tác lượt vừa rồi."))
-        assertEquals(0, said("Ván này không tính kỷ\u00A0lục nữa."))
+        assertEquals(0, said("Ván này không tính kỷ\u00A0lục và thành\u00A0tích\u00A0nữa."))
     }
 
     @Test
@@ -271,8 +280,7 @@ class MainFlowTest {
     /** Puts a game on the disk that one slide to the left wins. */
     private fun saveOneSlideFromTheGoal() {
         app.games.save(ModeId.CLASSIC, playing = true, score = 100, bestBefore = 100, best = 100) {
-            """{"mode":"classic-4x4","score":100,"rng":1,"nextId":3,"won":false,"over":false,"moves":9,"tiles":[""" +
-                """{"key":1,"cell":"0,0","value":1024},{"key":2,"cell":"1,0","value":1024}]}"""
+            ONE_SLIDE_FROM_THE_GOAL
         }
         app.games.markRulesSeen(ModeId.CLASSIC)
     }
@@ -288,5 +296,73 @@ class MainFlowTest {
         compose.onNodeWithText("Chơi tiếp").performClick()
         compose.waitUntil(2_000) { count("Thắng rồi!") == 0 }
         compose.onNodeWithTag("board").assertIsDisplayed()
+    }
+
+    @Test
+    fun aWinShowsUpInTheStatistics() {
+        app.games.save(ModeId.CLASSIC, playing = true, score = 100, bestBefore = 100, best = 100, tally = Tally(Counted.PLAYED, played = 1)) {
+            ONE_SLIDE_FROM_THE_GOAL
+        }
+        app.games.markRulesSeen(ModeId.CLASSIC)
+        openMode(ModeId.CLASSIC, rules = false)
+        compose.onNodeWithTag("board").performTouchInput { swipeLeft() }
+        compose.waitUntil(5_000) { count("Thắng rồi!") == 1 }
+        compose.onNodeWithText("Thành tích mới: Khởi động, Vào guồng, Chạm mốc 2048").assertExists()
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithText("Chơi tiếp").performClick()
+        compose.waitUntil(2_000) { count("Thắng rồi!") == 0 }
+        assertEquals("the result has told it", 0, count("Thành tích mới: Khởi động, Vào guồng, Chạm mốc 2048"))
+        Espresso.pressBack()
+        compose.waitUntil(5_000) { count("Bắn 2048") == 1 }
+        compose.onNodeWithContentDescription("Thống kê và thành tích").performClick()
+        compose.onAllNodes(hasContentDescription("Tỉ lệ thắng: 100%")).fetchSemanticsNodes().let { assertEquals(1, it.size) }
+        compose.onNodeWithText("Thành tích").performClick()
+        compose.onNodeWithTag("achievement-win-classic").assert(hasStateDescription("Đã đạt"))
+        compose.onNodeWithTag("achievement-win-hex").assert(hasStateDescription("Chưa đạt"))
+        Espresso.pressBack()
+        compose.waitForIdle()
+        compose.onNodeWithTag("mode-classic-4x4").assertExists()
+    }
+
+    @Test
+    fun anAchievementIsToldAboveTheBoard() {
+        app.games.save(ModeId.CLASSIC, playing = true, score = 100, bestBefore = 100, best = 100, tally = Tally(Counted.PLAYED, played = 1)) {
+            """{"mode":"classic-4x4","score":100,"rng":1,"nextId":3,"won":false,"over":false,"moves":9,"tiles":[""" +
+                """{"key":1,"cell":"0,0","value":64},{"key":2,"cell":"1,0","value":64}]}"""
+        }
+        app.games.markRulesSeen(ModeId.CLASSIC)
+        openMode(ModeId.CLASSIC, rules = false)
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("board").performTouchInput { swipeLeft() }
+        compose.mainClock.advanceTimeBy(600)
+        assertEquals(1, count("Thành tích mới: Khởi động"))
+        val earned = compose.onNodeWithTag("earned")
+        earned.assert(hasContentDescription("Thành tích mới: Khởi động"))
+        compose.onNodeWithTag("board").performTouchInput { swipeRight() }
+        compose.mainClock.advanceTimeBy(600)
+        earned.assert(hasContentDescription("Thành tích mới: Khởi động"))
+        compose.mainClock.advanceTimeBy(5_000)
+        assertEquals(0, count("Thành tích mới: Khởi động"))
+        earned.assert(hasContentDescription(""))
+    }
+
+    /** Reads what screen readers get from the system: the semantics tree also holds nodes that are hidden from them. */
+    @Test
+    fun aMoveAndItsAchievementBothReachScreenReaders() {
+        app.games.save(ModeId.CLASSIC, playing = true, score = 100, bestBefore = 100, best = 100, tally = Tally(Counted.PLAYED, played = 1)) {
+            """{"mode":"classic-4x4","score":100,"rng":1,"nextId":3,"won":false,"over":false,"moves":9,"tiles":[""" +
+                """{"key":1,"cell":"0,0","value":64},{"key":2,"cell":"1,0","value":64}]}"""
+        }
+        app.games.markRulesSeen(ModeId.CLASSIC)
+        openMode(ModeId.CLASSIC, rules = false)
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun spoken(node: AccessibilityNodeInfo?): List<String> = if (node == null) emptyList() else {
+            listOfNotNull(node.contentDescription?.toString()) + (0 until node.childCount).flatMap { spoken(node.getChild(it)) }
+        }
+        compose.onNodeWithTag("board").performTouchInput { swipeLeft() }
+        compose.waitUntil(10_000) {
+            val texts = spoken(automation.rootInActiveWindow)
+            texts.any { it.startsWith("Thành 128.") } && texts.any { it.startsWith("Thành tích mới: Khởi động") }
+        }
     }
 }

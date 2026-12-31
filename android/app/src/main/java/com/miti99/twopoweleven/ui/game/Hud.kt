@@ -30,6 +30,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import com.miti99.twopoweleven.R
@@ -238,18 +240,22 @@ fun ClockBar(timeLeft: State<Long?>, total: Long, ticking: Boolean, modifier: Mo
     }
 }
 
-/** A short text that covers a place for a while and gets smaller to fit into it. */
+/** A short text that covers a place for a while and gets smaller to fit into it; null takes it away. */
 @Composable
-fun Notice(text: String, visible: Boolean, modifier: Modifier = Modifier) {
-    AnimatedVisibility(visible, modifier, enter = fadeIn(tween(160)), exit = fadeOut(tween(240))) {
+fun Notice(text: String?, modifier: Modifier = Modifier) {
+    // What was last said stays while it fades.
+    var shown by remember { mutableStateOf(text.orEmpty()) }
+    if (text != null) shown = text
+    AnimatedVisibility(text != null, modifier, enter = fadeIn(tween(160)), exit = fadeOut(tween(240))) {
         Box(
             Modifier.fillMaxSize().background(Palette.Gold, PANEL).padding(horizontal = 8.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center,
         ) {
             BasicText(
-                text,
-                style = Type.Small.copy(color = Tones.Gold.ink, textAlign = TextAlign.Center),
-                maxLines = 2,
+                shown,
+                // The lines move together as the letters get smaller.
+                style = Type.Small.copy(color = Tones.Gold.ink, textAlign = TextAlign.Center, lineHeight = 1.3.em),
+                maxLines = 3,
                 autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = Type.Small.fontSize, stepSize = .5.sp),
             )
         }

@@ -20,6 +20,9 @@ class InMemoryDataStore(private val writeMillis: Long = 0) : DataStore<Preferenc
         private set
     var failNext = false
 
+    /** Every write fails, as on a full disk. */
+    var failing = false
+
     /** So many reads fail before one works. */
     var failReads = 0
 
@@ -35,7 +38,7 @@ class InMemoryDataStore(private val writeMillis: Long = 0) : DataStore<Preferenc
     override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences = lock.withLock {
         val next = transform(state.value)
         delay(writeMillis)
-        if (failNext) {
+        if (failNext || failing) {
             failNext = false
             throw IOException("disk full")
         }

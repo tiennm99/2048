@@ -6,7 +6,11 @@ import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.ViewModelStore
 import com.miti99.twopoweleven.InMemoryDataStore
+import com.miti99.twopoweleven.data.Achievement
 import com.miti99.twopoweleven.data.GamesRepository
+import com.miti99.twopoweleven.data.Overview
+import com.miti99.twopoweleven.data.Progress
+import com.miti99.twopoweleven.data.Tally
 import com.miti99.twopoweleven.game.Action
 import com.miti99.twopoweleven.game.BoardLayout
 import com.miti99.twopoweleven.game.Cell
@@ -41,10 +45,10 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * A mode small enough to steer: LEFT scores 10, UP wins, DOWN ends the game, RIGHT is never legal.
- * It has two seconds on the clock when [clockMillis] is set.
+ * A mode small enough to steer: LEFT makes a block of [points], UP wins, DOWN ends the game, RIGHT is never legal.
+ * The largest tile grows by 2 with every move. It has two seconds on the clock when [clockMillis] is set.
  */
-private class FakeMode(override val clockMillis: Long? = null) : GameMode {
+private class FakeMode(override val clockMillis: Long? = null, private val points: Long = 10) : GameMode {
     data class State(
         override val score: Long = 0,
         override val won: Boolean = false,
@@ -52,7 +56,7 @@ private class FakeMode(override val clockMillis: Long? = null) : GameMode {
         val moves: Int = 0,
         val ticks: Int = 20,
     ) : GameState {
-        override val largest: Long get() = 2
+        override val largest: Long get() = 2L * (moves + 1)
     }
 
     override val id = if (clockMillis == null) ModeId.CLASSIC else ModeId.RUSH
@@ -66,13 +70,13 @@ private class FakeMode(override val clockMillis: Long? = null) : GameMode {
         state as State
         if (state.over) return null
         val next = when (action) {
-            Action.Slide(Direction.LEFT) -> state.copy(score = state.score + 10, moves = state.moves + 1)
+            Action.Slide(Direction.LEFT) -> state.copy(score = state.score + points, moves = state.moves + 1)
             Action.Slide(Direction.UP) -> state.copy(won = true, moves = state.moves + 1)
             Action.Slide(Direction.DOWN) -> state.copy(over = true, moves = state.moves + 1)
             Action.Tick -> return Turn(state.copy(ticks = state.ticks - 1, over = state.ticks == 1), emptyList())
             else -> return null
         }
-        val gains = if (next.score > state.score) listOf(Gain("0,0", 10)) else emptyList()
+        val gains = if (next.score > state.score) listOf(Gain("0,0", points)) else emptyList()
         return Turn(next, listOf(Frame(tiles(next), gains = gains)))
     }
 
@@ -533,10 +537,285 @@ class GameViewModelTest {
         assertEquals(10, games.overview.first().modes.getValue(ModeId.RUSH).best)
     }
 
+    /** What the disk tells after everything has been written. */
+    private suspend fun TestScope.overview(): Overview {
+        runCurrent()
+        return GamesRepository(store, backgroundScope).overview.first()
+    }
+
+    private suspend fun TestScope.progress(mode: ModeId = ModeId.CLASSIC): Progress = overview().modes.getValue(mode)
+
+    @Test
+    fun aGameCountsFromItsFirstMove() = test {
+        val model = open()
+        assertEquals(0, progress().played)
+        assertEquals("the tiles of a board nobody played", 0, progress().largest)
+        model.play(RIGHT)
+        assertEquals("a refused move is none", 0, progress().played)
+        model.play(LEFT)
+        model.play(LEFT)
+        assertEquals(1, progress().played)
+        assertEquals(6, progress().largest)
+        model.newGame()
+        assertEquals(1, progress().played)
+        model.play(LEFT)
+        assertEquals(2, progress().played)
+        assertEquals(0, progress().won)
+    }
+
+    @Test
+    fun theLargestTileNeverGoesDown() = test {
+        val model = open()
+        repeat(3) { model.play(LEFT) }
+        assertEquals(8, progress().largest)
+        model.undo()
+        assertEquals(8, progress().largest)
+        model.newGame()
+        model.play(LEFT)
+        assertEquals(8, progress().largest)
+        repeat(3) { model.play(LEFT) }
+        assertEquals(10, progress().largest)
+    }
+
+    @Test
+    fun aGameCountsOnceAcrossUndoAndRestarts() = test {
+        val model = open()
+        model.play(UP)
+        model.undo()
+        model.play(UP)
+        model.play(DOWN)
+        val again = open().also { runCurrent() }
+        again.undo()
+        again.undo()
+        again.play(UP)
+        again.play(DOWN)
+        assertEquals(1, progress().played)
+        assertEquals(1, progress().won)
+        again.newGame()
+        again.play(UP)
+        assertEquals(2, progress().played)
+        assertEquals(2, progress().won)
+    }
+
+    @Test
+    fun aWinAfterARestartStillCounts() = test {
+        open().play(LEFT)
+        runCurrent()
+        open().play(UP)
+        assertEquals(1, progress().played)
+        assertEquals(1, progress().won)
+    }
+
+    @Test
+    fun aGameWithUndoCountsButEarnsNothing() = test {
+        val model = open()
+        model.play(LEFT)
+        model.undo()
+        model.play(UP)
+        assertEquals(1, progress().played)
+        assertEquals(1, progress().won)
+        assertTrue(overview().achievements.isEmpty())
+        assertTrue(model.ui.value.newAchievements.isEmpty())
+        val again = open()
+        again.play(UP)
+        assertTrue("nor after a restart", overview().achievements.isEmpty())
+        again.newGame()
+        again.play(UP)
+        assertEquals(setOf(Achievement.WIN_CLASSIC), overview().achievements)
+    }
+
+    /** What the app saved before there were statistics. */
+    private suspend fun saveOldGame(game: String, playing: Boolean) = store.updateData {
+        preferencesOf(
+            stringPreferencesKey("game_classic-4x4") to game,
+            booleanPreferencesKey("playing_classic-4x4") to playing,
+            longPreferencesKey("best_classic-4x4") to 70L,
+        )
+    }
+
+    @Test
+    fun aGameFromBeforeTheStatisticsIsLeftOut() = test {
+        saveOldGame("40 false false 4 20", playing = true)
+        assertEquals(Progress(best = 70, playing = true, score = 0), progress())
+        val model = open()
+        model.play(LEFT)
+        runCurrent()
+        val again = open()
+        again.play(UP)
+        again.play(DOWN)
+        assertEquals(0, progress().played)
+        assertEquals(0, progress().won)
+        assertEquals(0, progress().largest)
+        assertTrue(overview().achievements.isEmpty())
+        again.newGame()
+        again.play(UP)
+        assertEquals(1, progress().played)
+        assertEquals(1, progress().won)
+    }
+
+    @Test
+    fun aBoardFromBeforeTheStatisticsCountsWhenNobodyHasPlayedIt() = test {
+        saveOldGame("0 false false 0 20", playing = false)
+        open().play(LEFT)
+        assertEquals(1, progress().played)
+    }
+
+    @Test
+    fun aFailedWriteLeavesNoGameOut() = test {
+        val model = open()
+        runCurrent()
+        store.failNext = true
+        model.play(UP)
+        assertEquals("nothing has been written", 0, progress().played)
+        model.play(LEFT)
+        assertEquals(1, progress().played)
+        assertEquals(1, progress().won)
+        assertEquals(10, open().ui.value.score)
+    }
+
+    @Test
+    fun whatAFullDiskKeptOutIsWrittenLater() = test {
+        val model = open()
+        store.failing = true
+        model.play(LEFT)
+        model.play(UP)
+        runCurrent()
+        model.newGame()
+        model.play(UP)
+        runCurrent()
+        model.newGame()
+        repeat(4) { model.play(LEFT) }
+        runCurrent()
+        assertEquals("nothing has been written", 0, progress().played)
+        store.failing = false
+        model.newGame()
+        val saved = progress()
+        assertEquals(3, saved.played)
+        assertEquals(2, saved.won)
+        assertEquals(10, saved.largest)
+        assertEquals(40, saved.best)
+        assertEquals(setOf(Achievement.WIN_CLASSIC), overview().achievements)
+        assertEquals("the board of the newest game", 0, open().ui.value.score)
+    }
+
+    @Test
+    fun theWorkOfAMoveDoesNotGrowWhileTheDiskIsFull() = test {
+        val games = GamesRepository(store, backgroundScope)
+        var encoded = 0
+        fun save() = games.save(ModeId.CLASSIC, playing = true, score = 0, bestBefore = 0, best = 0) { "${encoded++}" }
+        store.failing = true
+        repeat(50) {
+            save()
+            runCurrent()
+        }
+        assertEquals(50, encoded)
+        store.failing = false
+        save()
+        runCurrent()
+        assertEquals("only the newest board", 51, encoded)
+    }
+
+    @Test
+    fun deletingEverythingAlsoDropsWhatCouldNotBeSaved() = test {
+        val games = GamesRepository(store, backgroundScope)
+        store.failing = true
+        games.save(ModeId.CLASSIC, playing = true, score = 5, bestBefore = 0, best = 5, tally = Tally(largest = 8)) { "a game" }
+        runCurrent()
+        games.clear()
+        runCurrent()
+        store.failing = false
+        games.save(ModeId.HEX, playing = true, score = 7, bestBefore = 0, best = 7) { "another" }
+        assertEquals(Progress(best = 0, playing = false, score = 0), progress())
+        assertEquals(7, progress(ModeId.HEX).best)
+    }
+
+    @Test
+    fun aGameThatCouldNotBeReadAddsToTheStatistics() = test {
+        open().play(LEFT)
+        runCurrent()
+        store.failReads = 5
+        val blind = open()
+        advanceTimeBy(5_000)
+        blind.play(LEFT)
+        assertEquals(2, progress().played)
+    }
+
+    @Test
+    fun anAchievementIsToldOnce() = test {
+        val model = open()
+        model.play(UP)
+        assertEquals(listOf(Achievement.WIN_CLASSIC), model.ui.value.move.achievements)
+        model.play(LEFT)
+        assertEquals("until it has been read", listOf(Achievement.WIN_CLASSIC), model.ui.value.newAchievements)
+        assertTrue(model.ui.value.move.achievements.isEmpty())
+        model.dismissOutcome()
+        assertTrue(model.ui.value.newAchievements.isEmpty())
+        model.newGame()
+        model.play(UP)
+        assertTrue(model.ui.value.newAchievements.isEmpty())
+        runCurrent()
+        val again = open()
+        again.newGame()
+        again.play(UP)
+        assertTrue("nor after a restart", again.ui.value.newAchievements.isEmpty())
+    }
+
+    @Test
+    fun anAchievementNotToldYetSurvivesAnUndoAndANewGame() = test {
+        val news = listOf(Achievement.WIN_CLASSIC)
+        val model = open()
+        model.play(LEFT)
+        model.play(UP)
+        model.undo()
+        assertEquals("after an undo", news, model.ui.value.newAchievements)
+        model.newGame()
+        assertEquals("after a new game", news, model.ui.value.newAchievements)
+        model.play(DOWN)
+        model.leave()
+        assertEquals("after leaving a finished game", news, model.ui.value.newAchievements)
+        model.dismissAchievements(news)
+        model.newGame()
+        assertTrue(model.ui.value.newAchievements.isEmpty())
+    }
+
+    @Test
+    fun theBlocksThatAMoveMakesEarnAchievements() = test {
+        val model = open(FakeMode(points = 128))
+        model.play(LEFT)
+        assertEquals(listOf(Achievement.TILE_128), model.ui.value.newAchievements)
+        assertEquals(setOf(Achievement.TILE_128), overview().achievements)
+    }
+
+    @Test
+    fun theClockDoesNotTellAnAchievementAgain() = test {
+        val model = open(FakeMode(clockMillis = 100))
+        model.setAttended(true)
+        repeat(100) { model.play(LEFT) }
+        assertEquals(listOf(Achievement.RUSH_SCORE), model.ui.value.move.achievements)
+        model.dismissAchievements(listOf(Achievement.RUSH_SCORE))
+        advanceTimeBy(2_001)
+        assertTrue(model.ui.value.over)
+        assertTrue(model.ui.value.newAchievements.isEmpty())
+        assertEquals(1, progress(ModeId.RUSH).played)
+        assertEquals(0, progress(ModeId.RUSH).won)
+    }
+
+    @Test
+    fun achievementsOfAnotherOpenModeAreKnown() = test {
+        val others = setOf(Achievement.WIN_LARGE, Achievement.WIN_HEX, Achievement.WIN_CUBE, Achievement.WIN_SHOOTER)
+        val model = open()
+        GamesRepository(store, backgroundScope)
+            .save(ModeId.HEX, playing = true, score = 0, bestBefore = 0, best = 0, tally = Tally(achievements = others)) { "" }
+        runCurrent()
+        model.play(UP)
+        assertEquals(listOf(Achievement.WIN_CLASSIC, Achievement.ALL_WINS), model.ui.value.newAchievements)
+        assertEquals(others + Achievement.WIN_CLASSIC + Achievement.ALL_WINS, overview().achievements)
+    }
+
     @Test
     fun deletingEverythingLeavesNothing() = test {
         val model = open()
-        model.play(LEFT)
+        model.play(UP)
         GamesRepository(store, backgroundScope).clear()
         runCurrent()
         model.setAttended(true)

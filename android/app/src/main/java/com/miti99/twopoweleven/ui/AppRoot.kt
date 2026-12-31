@@ -37,6 +37,7 @@ import com.miti99.twopoweleven.ui.common.rememberSystemReducedMotion
 import com.miti99.twopoweleven.ui.game.GameScreen
 import com.miti99.twopoweleven.ui.home.HomeScreen
 import com.miti99.twopoweleven.ui.settings.SettingsOverlay
+import com.miti99.twopoweleven.ui.stats.StatsScreen
 import com.miti99.twopoweleven.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.launch
 
@@ -45,7 +46,7 @@ class Generation : ViewModel() {
     var count by mutableIntStateOf(0)
 }
 
-/** The two screens, home below and at most one game above it, and the settings on top of either. */
+/** The screens: home below, at most one game or the statistics above it, and the settings on top of all. */
 @Composable
 fun AppRoot(app: GameApplication) {
     val settings by app.settings.settings.collectAsStateWithLifecycle()
@@ -59,6 +60,7 @@ fun AppRoot(app: GameApplication) {
     var openKey by rememberSaveable { mutableStateOf<String?>(null) }
     val open = ModeId.entries.find { it.key == openKey }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showStats by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
 
@@ -96,10 +98,11 @@ fun AppRoot(app: GameApplication) {
                     overview = overview,
                     scroll = scroll,
                     onOpen = ::openMode,
+                    onStats = { showStats = true },
                     onSettings = { showSettings = true },
                     modifier = Modifier
                         .graphicsLayer { alpha = away.value }
-                        .coveredBy(open != null || showSettings),
+                        .coveredBy(open != null || showStats || showSettings),
                 )
             }
             if (open != null) {
@@ -116,13 +119,14 @@ fun AppRoot(app: GameApplication) {
                         id = open,
                         games = app.games,
                         generation = generation.count,
-                        covered = showSettings,
+                        covered = showStats || showSettings,
                         onHome = ::goHome,
                         onBackGesture = ::followBack,
                         onSettings = { showSettings = true },
                     )
                 }
             }
+            StatsScreen(showStats, overview, onClose = { showStats = false })
             SettingsOverlay(
                 visible = showSettings,
                 settings = current,

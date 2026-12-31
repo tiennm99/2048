@@ -29,7 +29,7 @@
     <string name="rules">Cách chơi</string>
     <string name="new_game">Ván mới</string>
     <string name="undo">Hoàn tác</string>
-    <string name="record_off">Ván này không tính kỷ\u00A0lục nữa.</string>
+    <string name="record_off">Ván này không tính kỷ\u00A0lục và thành\u00A0tích\u00A0nữa.</string>
     <string name="settings">Cài đặt</string>
     <string name="score">Điểm</string>
     <string name="best">Kỷ lục</string>
@@ -119,6 +119,49 @@
     <string name="rules_shoot_small_title">Khối nhỏ rời bàn</string>
     <string name="rules_shoot_small">Tạo được 2048 thì mọi khối 2 rời bàn, 4096 thì đến khối 4, cứ thế tiếp.</string>
 
+    <!-- Statistics -->
+    <string name="stats_open">Thống kê và thành tích</string>
+    <string name="stats_title">Hành trình</string>
+    <string name="stats">Thống kê</string>
+    <string name="stats_total">Tất cả chế độ</string>
+    <string name="stats_played">Số ván đã chơi</string>
+    <string name="stats_won">Số ván thắng</string>
+    <string name="stats_share">Tỉ lệ thắng</string>
+    <string name="stats_none_spoken">chưa có</string>
+
+    <!-- Achievements. Their names also have to fit into the notice above the board. -->
+    <string name="achievements">Thành tích</string>
+    <string name="achievements_count">Đã đạt %1$d trên %2$d thành tích.</string>
+    <string name="achievements_undo">Ván đã dùng Hoàn tác vẫn được tính vào thống kê, nhưng từ lúc đó không đạt thêm thành tích nào.</string>
+    <string name="achievement_new">Thành tích mới: %1$s</string>
+    <string name="achievements_new">%1$d thành tích mới</string>
+    <string name="achievement_earned">Đã đạt</string>
+    <string name="achievement_open">Chưa đạt</string>
+    <string name="achievement_tile_128">Khởi động</string>
+    <string name="achievement_tile_128_task">Gộp được khối 128 ở bất kỳ chế độ nào.</string>
+    <string name="achievement_tile_512">Vào guồng</string>
+    <string name="achievement_tile_512_task">Gộp được khối 512 ở bất kỳ chế độ nào.</string>
+    <string name="achievement_rush">Nhanh tay</string>
+    <string name="achievement_rush_task">Ghi 1.000 điểm trong một ván ở chế độ Một phút.</string>
+    <string name="achievement_chain">Liên hoàn</string>
+    <string name="achievement_chain_task">Gộp ít nhất 3 lần chỉ với một phát bắn ở chế độ Bắn 2048.</string>
+    <string name="achievement_pairs">Một công bốn việc</string>
+    <string name="achievement_pairs_task">Gộp 4 cặp khối trong cùng một lượt ở chế độ Cổ điển 4×4.</string>
+    <string name="achievement_classic">Chạm mốc 2048</string>
+    <string name="achievement_classic_task">Gộp được khối 2048 ở chế độ Cổ điển 4×4.</string>
+    <string name="achievement_4096">Vượt mốc 2048</string>
+    <string name="achievement_4096_task">Chơi tiếp sau khi thắng và gộp được khối 4096 ở chế độ Cổ điển 4×4.</string>
+    <string name="achievement_hex">Đủ sáu hướng</string>
+    <string name="achievement_hex_task">Gộp được khối 2048 ở chế độ Lục giác 19 ô.</string>
+    <string name="achievement_cube">Xuyên ba lớp</string>
+    <string name="achievement_cube_task">Gộp được khối 2048 ở chế độ Khối 3×3×3.</string>
+    <string name="achievement_shooter">Thiện xạ</string>
+    <string name="achievement_shooter_task">Tạo được khối 2048 trở lên ở chế độ Bắn 2048.</string>
+    <string name="achievement_large">Đường dài</string>
+    <string name="achievement_large_task">Gộp được khối 8192 ở chế độ Lớn 6×6.</string>
+    <string name="achievement_all">Đa vũ trụ</string>
+    <string name="achievement_all_task">Thắng ở cả 5 chế độ có mục tiêu.</string>
+
     <!-- Settings -->
     <string name="settings_sound">Âm thanh</string>
     <string name="settings_vibration">Rung</string>
@@ -128,7 +171,7 @@
     <string name="settings_motion_off">Tắt</string>
     <string name="settings_wipe">Xoá mọi dữ liệu</string>
     <string name="settings_wipe_title">Xoá mọi dữ liệu?</string>
-    <string name="settings_wipe_text">Mọi ván đang chơi, kỷ lục và cài đặt sẽ mất. Không thể lấy lại.</string>
+    <string name="settings_wipe_text">Mọi ván đang chơi, kỷ lục, thống kê, thành tích và cài đặt sẽ mất. Không thể lấy lại.</string>
     <string name="settings_wipe_yes">Xoá hết</string>
     <string name="settings_wipe_no">Giữ lại</string>
     <string name="settings_close">Xong</string>

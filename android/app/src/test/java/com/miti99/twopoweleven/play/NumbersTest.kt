@@ -28,4 +28,15 @@ class NumbersTest {
             listOf(60_000L, 59_900, 59_000, 10_000, 9_900, 100, 0).map(::clockText),
         )
     }
+
+    @Test
+    fun aShareIsOnlyNoneOrAllWhenItReallyIs() {
+        assertEquals(null, shareText(0, 0))
+        assertEquals("0%", shareText(0, 7))
+        assertEquals("33%", shareText(1, 3))
+        assertEquals("67%", shareText(2, 3))
+        assertEquals("1%", shareText(1, 1_000))
+        assertEquals("99%", shareText(999, 1_000))
+        assertEquals("100%", shareText(4, 4))
+    }
 }

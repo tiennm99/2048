@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.miti99.twopoweleven.data.Achievement
 import com.miti99.twopoweleven.feedback.Haptics
 import com.miti99.twopoweleven.game.ModeId
 import com.miti99.twopoweleven.play.GameUi
@@ -49,7 +50,7 @@ class OutcomeOverlayTest {
 
     private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as GameApplication
 
-    private data class Screen(val width: Int, val height: Int, val fontScale: Float)
+    private data class Screen(val width: Int, val height: Int, val fontScale: Float, val achievements: List<Achievement> = emptyList())
 
     private var screen by mutableStateOf(Screen(360, 800, 1f))
 
@@ -67,7 +68,7 @@ class OutcomeOverlayTest {
         ) {
             key(screen) {
                 Box(Modifier.requiredSize(screen.width.dp, screen.height.dp - BARS).consumeWindowInsets(WindowInsets.safeDrawing)) {
-                    val ui = GameUi(ready = true, score = 21_240, best = 21_240, largest = 512, started = true, over = true, canUndo = true)
+                    val ui = GameUi(ready = true, score = 21_240, best = 21_240, largest = 512, started = true, over = true, canUndo = true, newAchievements = screen.achievements)
                     OutcomeOverlay(Outcome.Over(record = true, timeUp = false), ModeId.CLASSIC, 2048, ui, {}, {}, {}, {})
                 }
             }
@@ -81,27 +82,69 @@ class OutcomeOverlayTest {
             screen = Screen(size.first, size.second, scale)
             compose.waitForIdle()
             for (text in listOf("Hoàn tác", "Chế độ khác", "Chơi lại")) {
-                val results = mutableListOf<TextLayoutResult>()
-                val node = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
-                node.config[SemanticsActions.GetTextLayoutResult].action!!(results)
-                val layout = results.single()
-                val seen = layout.getLineEnd(layout.lineCount - 1, visibleEnd = true)
-                assertEquals("$text on $screen", text.length, seen)
-                val widest = (0 until layout.lineCount).maxOf { layout.getLineRight(it) - layout.getLineLeft(it) }
-                assertTrue("$text on $screen", widest <= layout.size.width + 1)
+                assertWhole(text)
             }
         }
     }
 
     @Test
+    fun theNamesOfNewAchievementsAreNeverCut() {
+        showResult()
+        val names = mapOf(Achievement.FOUR_PAIRS to "Một công bốn việc", Achievement.WIN_CLASSIC to "Chạm mốc 2048", Achievement.TILE_128 to "Khởi động")
+        val news = names.keys.map(::listOf) + names.keys.flatMap { first -> (names.keys - first).map { listOf(first, it) } }
+        for (size in listOf(568 to 320, 640 to 320, 914 to 411, 360 to 800)) for (scale in listOf(1f, 1.3f, 2f)) for (new in news) {
+            screen = Screen(size.first, size.second, scale, new)
+            compose.waitForIdle()
+            val layout = assertWhole("Thành tích mới: " + new.joinToString { names.getValue(it) })
+            val bottom = layout.getLineBottom(layout.lineCount - 1)
+            assertTrue("$screen: the lines end at $bottom of ${layout.size}", bottom <= layout.size.height + 1)
+        }
+    }
+
+    /** The bounds of a text do not tell whether its end is cut off. */
+    private fun assertWhole(text: String): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        val node = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+        node.config[SemanticsActions.GetTextLayoutResult].action!!(results)
+        val layout = results.single()
+        val seen = layout.getLineEnd(layout.lineCount - 1, visibleEnd = true)
+        assertEquals("$text on $screen", text.length, seen)
+        val widest = (0 until layout.lineCount).maxOf { layout.getLineRight(it) - layout.getLineLeft(it) }
+        assertTrue("$text on $screen", widest <= layout.size.width + 1)
+        return layout
+    }
+
+    @Test
     fun theScoreIsInViewAboveTheButtons() {
         showResult()
-        for (new in listOf(Screen(320, 600, 1f), Screen(320, 640, 1f), Screen(320, 640, 1.3f), Screen(320, 640, 1.5f), Screen(360, 640, 1.3f), Screen(360, 800, 1.3f))) {
+        val screens = listOf(Screen(320, 600, 1f), Screen(320, 640, 1f), Screen(320, 640, 1.3f), Screen(320, 640, 1.5f), Screen(360, 640, 1.3f), Screen(360, 800, 1.3f))
+        val news = listOf(emptyList(), listOf(Achievement.TILE_512), listOf(Achievement.WIN_CLASSIC, Achievement.ALL_WINS))
+        for (new in screens.flatMap { screen -> news.map { screen.copy(achievements = it) } }) {
             screen = new
             compose.waitForIdle()
             val panel = compose.onNode(hasContentDescription("Điểm", substring = true)).getUnclippedBoundsInRoot()
             val undo = compose.onNodeWithText("Hoàn tác").getUnclippedBoundsInRoot()
             assertTrue("$screen: the panel ends at ${panel.bottom}, the button begins at ${undo.top}", panel.bottom <= undo.top)
+        }
+    }
+
+    @Test
+    fun aNewAchievementIsInViewOnALowScreen() {
+        showResult()
+        val news = mapOf(
+            "Thành tích mới: Một công bốn việc" to listOf(Achievement.FOUR_PAIRS),
+            "Thành tích mới: Một công bốn việc, Chạm mốc 2048" to listOf(Achievement.FOUR_PAIRS, Achievement.WIN_CLASSIC),
+            "3 thành tích mới" to listOf(Achievement.TILE_128, Achievement.TILE_512, Achievement.WIN_CLASSIC),
+        )
+        for (size in listOf(640 to 320, 800 to 360, 914 to 411)) for (scale in listOf(1f, 1.3f)) for ((words, new) in news) {
+            screen = Screen(size.first, size.second, scale, new)
+            compose.waitForIdle()
+            val button = compose.onNodeWithText("Chơi lại").getUnclippedBoundsInRoot()
+            for (text in listOf(words, "Kỷ lục mới!")) {
+                val bounds = compose.onNodeWithText(text).getUnclippedBoundsInRoot()
+                assertTrue("$text on $screen ends at ${bounds.bottom}, the button begins at ${button.top}", bounds.bottom <= button.top)
+                assertWhole(text)
+            }
         }
     }
 }

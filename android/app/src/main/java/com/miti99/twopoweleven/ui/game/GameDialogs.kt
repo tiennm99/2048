@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,24 +29,32 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.miti99.twopoweleven.R
+import com.miti99.twopoweleven.data.Achievement
 import com.miti99.twopoweleven.game.ModeId
 import com.miti99.twopoweleven.play.GameUi
 import com.miti99.twopoweleven.play.Outcome
 import com.miti99.twopoweleven.play.groupDigits
 import com.miti99.twopoweleven.ui.common.ButtonPair
 import com.miti99.twopoweleven.ui.common.Confetti
+import com.miti99.twopoweleven.ui.common.Icon
 import com.miti99.twopoweleven.ui.common.Overlay
 import com.miti99.twopoweleven.ui.common.Picture
 import com.miti99.twopoweleven.ui.common.TextButton
 import com.miti99.twopoweleven.ui.common.TileImage
 import com.miti99.twopoweleven.ui.common.Tones
+import com.miti99.twopoweleven.ui.texts
 import com.miti99.twopoweleven.ui.theme.LocalReducedMotion
 import com.miti99.twopoweleven.ui.theme.Palette
 import com.miti99.twopoweleven.ui.theme.Type
 
 /** From this width of the screen in dp on, a dialog is as wide as it gets. */
 private const val FULL_CARD = 472
+
+/** The smallest letters of a text that has to be brief. The system enlarges small letters more than large ones. */
+private val SMALLEST = 8.sp
 
 @Composable
 fun ConfirmNewGame(visible: Boolean, score: Long, onKeep: () -> Unit, onNew: () -> Unit) {
@@ -127,25 +137,34 @@ fun OutcomeOverlay(
         },
     ) {
         val picture = if (over == null || over.record) R.drawable.trophy else R.drawable.game_over
-        // The third button and larger text need room. The picture gives up some, and the score comes before the sentence.
-        val cramped = end.canUndo && (low || room < 440 + 190 * fontScale)
+        // The third button, new achievements and larger text need room. The picture gives up some, and the score comes
+        // before the sentence.
+        val news = end.newAchievements.size
+        val cramped = (end.canUndo || news > 0) && (low || room < 440 + (190 + 50 * news) * fontScale)
         val scores: @Composable () -> Unit = {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 ScorePanel(stringResource(R.string.score), end.score, Modifier.weight(1f))
                 ScorePanel(stringResource(R.string.best), end.best, Modifier.weight(1f), color = Palette.Gold)
             }
         }
-        val words: @Composable () -> Unit = {
+        // On a low screen the record goes above a smaller picture, so that the achievements have a whole line.
+        val aside = low && news > 0 && over?.record == true
+        val record: @Composable () -> Unit = {
             if (over?.record == true) {
-                BasicText(
-                    stringResource(R.string.new_record),
-                    style = Type.Title.copy(color = Tones.Gold.ink),
-                    modifier = Modifier
-                        .background(Palette.Gold, RoundedCornerShape(14.dp))
-                        .padding(horizontal = 16.dp, vertical = 3.dp),
-                )
+                val badge = Modifier.background(Palette.Gold, RoundedCornerShape(14.dp))
+                val text = stringResource(R.string.new_record)
+                if (aside) {
+                    FittedText(text, Type.Label.copy(color = Tones.Gold.ink), badge.padding(horizontal = 8.dp, vertical = 2.dp))
+                } else {
+                    BasicText(text, badge.padding(horizontal = 16.dp, vertical = 3.dp), Type.Title.copy(color = Tones.Gold.ink))
+                }
             }
+        }
+        val words: @Composable () -> Unit = {
+            if (!aside) record()
+            if (low && news > 0) NewAchievements(end.newAchievements, brief = true)
             if (cramped) scores()
+            if (!low && news > 0) NewAchievements(end.newAchievements, brief = false)
             BodyText(
                 when {
                     over == null -> stringResource(R.string.won_text, maxOf(goal ?: 0, end.largest).toString())
@@ -166,13 +185,17 @@ fun OutcomeOverlay(
         }
         if (low) {
             // A low screen has its room at the sides.
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = if (aside) Alignment.Top else Alignment.CenterVertically,
+            ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.width(104.dp),
                 ) {
-                    BouncingPicture(picture, Modifier.size(80.dp))
+                    if (aside) record()
+                    BouncingPicture(picture, Modifier.size(if (aside) 48.dp else 80.dp))
                     largest()
                 }
                 Column(
@@ -195,6 +218,36 @@ fun OutcomeOverlay(
         }
     }
     if (outcome != null && (over == null || over.record)) Confetti()
+}
+
+@Composable
+fun describeAchievements(achievements: List<Achievement>): String =
+    stringResource(R.string.achievement_new, achievements.map { stringResource(it.texts.name) }.joinToString())
+
+/** @param brief For little height: counts more than two instead of naming them, and lets the letters get smaller. */
+@Composable
+private fun NewAchievements(achievements: List<Achievement>, brief: Boolean) {
+    val text = if (brief && achievements.size > 2) stringResource(R.string.achievements_new, achievements.size) else describeAchievements(achievements)
+    val style = Type.Label.copy(color = Palette.Gold)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.background(Palette.Panel, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 5.dp),
+    ) {
+        Icon(R.drawable.ic_trophy, Palette.Gold, 20.dp)
+        val room = Modifier.weight(1f, fill = false)
+        if (brief) {
+            // Room for one large line or two lines of the smallest letters, at any text size. The lines move together as the letters get smaller.
+            BasicText(
+                text,
+                room.heightIn(max = with(LocalDensity.current) { SMALLEST.toDp() * 4 }),
+                style.copy(lineHeight = 1.3.em),
+                autoSize = TextAutoSize.StepBased(minFontSize = SMALLEST, maxFontSize = style.fontSize, stepSize = .5.sp),
+            )
+        } else {
+            BasicText(text, room, style)
+        }
+    }
 }
 
 @Composable

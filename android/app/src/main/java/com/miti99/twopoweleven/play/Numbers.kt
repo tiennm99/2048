@@ -37,3 +37,14 @@ fun clockText(millis: Long): String {
     val seconds = ceil(millis / 1000.0).toLong()
     return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 }
+
+/** Writes a share such as 33%, null when there is nothing to share. Only none is 0% and only all is 100%. */
+fun shareText(part: Long, whole: Long): String? {
+    if (whole <= 0) return null
+    val percent = (part * 100 + whole / 2) / whole
+    return when {
+        part <= 0 -> "0%"
+        part >= whole -> "100%"
+        else -> "${percent.coerceIn(1, 99)}%"
+    }
+}

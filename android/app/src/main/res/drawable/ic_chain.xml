@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- A block that is pushed on three times. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9,2H15A1,1 0,0 1,16 3V8A1,1 0,0 1,15 9H9A1,1 0,0 1,8 8V3A1,1 0,0 1,9 2Z" />
+    <path
+        android:pathData="M8,14L12,11L16,14M8,18L12,15L16,18M8,22L12,19L16,22"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

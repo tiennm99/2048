@@ -57,7 +57,7 @@ private val GAP = 14.dp
 
 /** All modes, and the way back into the last unfinished game. */
 @Composable
-fun HomeScreen(overview: Overview?, scroll: ScrollState, onOpen: (ModeId) -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(overview: Overview?, scroll: ScrollState, onOpen: (ModeId) -> Unit, onStats: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val columns = if (maxWidth < 560.dp) 2 else 3
         Column(
@@ -79,6 +79,7 @@ fun HomeScreen(overview: Overview?, scroll: ScrollState, onOpen: (ModeId) -> Uni
                         .aspectRatio(1000f / 420)
                         .semantics { contentDescription = name },
                 )
+                IconButton(R.drawable.ic_stats, stringResource(R.string.stats_open), onStats, Modifier.align(Alignment.TopStart))
                 IconButton(R.drawable.ic_settings, stringResource(R.string.settings), onSettings, Modifier.align(Alignment.TopEnd))
             }
             val last = overview?.last

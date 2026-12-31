@@ -2,8 +2,8 @@
 
 The Android app of 2048, named "2^11: The Doubling Multiverse" in English: a native app in Kotlin and Jetpack Compose with
 six modes of the web version. The interface is in Vietnamese. It works offline, asks for no network permission, and keeps
-games and records on the device. Up to 5 moves can be taken back, except in the mode with a clock; a game in which that
-was done sets no record from then on.
+games, records, statistics and achievements on the device. Up to 5 moves can be taken back, except in the mode with a
+clock; a game in which that was done sets no record and earns no achievement from then on.
 
 | Mode | Id, shared with the web version | Goal |
 | --- | --- | --- |
