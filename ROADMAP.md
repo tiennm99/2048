@@ -4,21 +4,12 @@ Planned work on the [Android app](android/README.md), in order. Everything excep
 server and without the network permission. Items keep their numbers. Remove an item
 once it is released.
 
-## Done, not released yet
-
-- **Undo.** Takes back up to 5 moves, except in `time-rush`. A game that used it sets no record from then on.
-- **Statistics and achievements.** Games played and won and the largest tile of every mode, and 12 achievements. Games begun
-  before the version that adds them are not counted.
-- **Daily challenge and streak.** The date gives the mode and the game, the same for everyone. A 512 completes the day.
-- **More boards.** 3×3, 5×5, 8×8 and 37 hexagons.
-
 ## Next
 
-5. **Share a result as a picture**, through the share sheet of the system.
 6. **Challenge a friend with a code.** The code holds the mode, the seed and the score to beat. It cannot prove a score,
    so it is for fun only.
-7. **App shortcuts.** Hold the app icon to continue the last game or open the daily challenge. Needs 3.
-8. **Home screen widget** with the streak and today's challenge. Needs 3.
+7. **App shortcuts.** Hold the app icon to continue the last game or open the daily challenge.
+8. **Home screen widget** with the streak and today's challenge.
 9. **Tile colour sets**, one of them for colour-blind players. The blocks are rendered pictures, so every set is
    rendered again.
 10. **Modes with other merge rules**, such as Threes or Fibonacci, ported from the web version with golden games.
@@ -32,6 +23,5 @@ once it is released.
 
 ## With every item
 
-- Keep the privacy policy in `android/app/src/main/res/values/privacy.xml` and `public/privacy.html` true and alike. Items
-  2 and 3 add data kept on the device.
+- Keep the privacy policy in `android/app/src/main/res/values/privacy.xml` and `public/privacy.html` true and alike.
 - Old saved games and records must still load.
