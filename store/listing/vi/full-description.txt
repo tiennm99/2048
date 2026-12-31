@@ -1,14 +1,25 @@
 Vuốt để đẩy các khối, hai khối cùng số chạm nhau thì gộp làm một. 2 thành 4, 4 thành 8, cứ thế cho tới 2048, tức 2^11. Luật đơn giản, nhưng dừng tay thì khó.
 
-SÁU CHẾ ĐỘ
+MƯỜI CHẾ ĐỘ
 - Cổ điển 4×4: bàn chơi quen thuộc, mục tiêu 2048.
+- Nhỏ 3×3: chỉ có 9 ô, mục tiêu 256.
+- Rộng 5×5: thêm chỗ xoay xở, mục tiêu 4096.
 - Lớn 6×6: 36 ô cho ván dài hơi, mục tiêu 8192.
+- Khổng lồ 8×8: 64 ô, ván rất dài, mục tiêu 16384.
 - Lục giác 19 ô: khối sáu cạnh, vuốt được theo 6 hướng.
+- Lục giác 37 ô: bàn lớn hơn, mỗi lượt thêm 3 khối, mục tiêu 8192.
 - Khối 3×3×3: ba lớp chồng lên nhau, đẩy được cả xuyên lớp.
 - Một phút: ghi thật nhiều điểm trước khi hết 60 giây.
 - Bắn 2048: bắn khối lên 5 làn để gộp các số giống nhau.
 
+THỬ THÁCH MỖI NGÀY
+- Mỗi ngày một ván riêng, giống nhau cho mọi người chơi.
+- Hoàn thành nhiều ngày liên tiếp để nối dài chuỗi.
+
 CHƠI THOẢI MÁI
+- Lỡ tay thì hoàn tác, tối đa 5 lượt. Riêng Một phút và thử thách mỗi ngày không có hoàn tác.
+- Thống kê từng chế độ và 12 thành tích.
+- Chia sẻ kết quả thành một tấm ảnh.
 - Mỗi chế độ tự lưu ván đang chơi và kỷ lục riêng. Thoát ra lúc nào cũng được, mở lại là chơi tiếp.
 - Đạt mục tiêu rồi vẫn chơi tiếp được để ghi thêm điểm.
 - Mỗi chế độ có phần hướng dẫn ngắn.

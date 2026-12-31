@@ -20,7 +20,7 @@ ab set viewport 1024 500
 shoot feature "$store/graphics/feature-graphic.jpg"
 ab set viewport 1080 1920
 i=0
-for name in 01-home 02-classic 03-shooter 04-hex 05-cube 06-rush 07-large; do
+for name in 01-home 02-classic 03-shooter 04-hex 05-cube 06-rush 07-large 08-hex-large; do
 	i=$((i + 1))
 	shoot "$i" "$store/screenshots/phone/$name.jpg"
 done

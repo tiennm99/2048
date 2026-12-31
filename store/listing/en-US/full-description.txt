@@ -2,15 +2,26 @@ Swipe to push the blocks. Two blocks with the same number merge into one: 2 beco
 
 The app's interface is in Vietnamese only. The numbers and the swipes need no translation, but the menus and guides are in Vietnamese.
 
-SIX MODES
+TEN MODES
 - Classic 4×4: the board you know, with 2048 as the goal.
+- Small 3×3: only 9 cells, with 256 as the goal.
+- Wide 5×5: more room to move, with 4096 as the goal.
 - Large 6×6: 36 cells for a long game, with 8192 as the goal.
+- Huge 8×8: 64 cells for a very long game, with 16384 as the goal.
 - 19 hexagons: six-sided blocks that slide in 6 directions.
+- 37 hexagons: a larger board that adds 3 blocks each turn, with 8192 as the goal.
 - 3×3×3 cube: three layers, and blocks can be pushed through them.
 - One minute: score as much as you can in 60 seconds.
 - 2048 shooter: shoot blocks into five lanes to merge equal numbers.
 
+DAILY CHALLENGE
+- One game a day, the same for every player.
+- Finish it several days in a row to build a streak.
+
 EASY TO PICK UP
+- Take back up to 5 moves. One minute and the daily challenge have no undo.
+- Statistics for each mode and 12 achievements.
+- Share a result as a picture.
 - Every mode saves its own game and best score. Leave at any time and carry on later.
 - Keep playing for points after reaching the goal.
 - Works in landscape and on tablets.

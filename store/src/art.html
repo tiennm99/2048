@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi">
 <meta charset="utf-8">
-<title>Store graphics. #feature: 1024x500, #1 to #7: 1080x1920</title>
+<title>Store graphics. #feature: 1024x500, #1 to #8: 1080x1920</title>
 <style>
 @font-face{font-family:Baloo;src:url(../../android/app/src/main/res/font/baloo2.ttf);font-weight:400 800}
 body{margin:0;position:relative;overflow:hidden;background:#17132e url(../../android/app/src/main/res/drawable-nodpi/bg_home.webp) center/cover;font-family:Baloo;color:#fff}
@@ -22,13 +22,14 @@ em{font-style:normal;color:#ffc54a}
 <script>
 const res = "../../android/app/src/main/res/drawable-nodpi/";
 const shots = [
-  ["01-home", "Sáu chế độ,<br><em>một trò 2048</em>"],
+  ["01-home", "Mười chế độ,<br><em>một trò 2048</em>"],
   ["02-classic", "Vuốt và gộp<br><em>tới 2048</em>"],
   ["03-shooter", "<em>Bắn khối</em><br>vào 5 làn"],
   ["04-hex", "Lục giác,<br><em>vuốt 6 hướng</em>"],
   ["05-cube", "<em>Ba lớp</em>,<br>đẩy xuyên qua nhau"],
   ["06-rush", "<em>60 giây</em>,<br>ghi thật nhiều điểm"],
   ["07-large", "Bàn 6×6,<br><em>mục tiêu 8192</em>"],
+  ["08-hex-large", "Lục giác 37 ô,<br><em>thêm chỗ xoay xở</em>"],
 ];
 const id = location.hash.slice(1) || "feature";
 document.body.className = id === "feature" ? id : "phone";

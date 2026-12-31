@@ -1,4 +1,5 @@
-Bản đầu tiên của 2^11: Đa vũ trụ nhân đôi:
-- Sáu chế độ: Cổ điển 4×4, Lớn 6×6, Lục giác 19 ô, Khối 3×3×3, Một phút và Bắn 2048.
-- Tự lưu ván đang chơi và kỷ lục.
-- Không quảng cáo, chơi không cần mạng.
+- Hoàn tác tối đa 5 lượt
+- Thống kê và 12 thành tích
+- Thử thách mỗi ngày, có chuỗi ngày
+- Thêm bốn bàn chơi: 3×3, 5×5, 8×8 và lục giác 37 ô
+- Chia sẻ kết quả thành ảnh
